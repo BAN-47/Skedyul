@@ -5,7 +5,7 @@
     @include('partials.favicon')
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SKEDYUL — Dean Dashboard</title>
+    <title>SKEDYUL — Departments &amp; Faculty Management</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
@@ -16,7 +16,7 @@
         <!-- Main -->
         <div class="main">
 
-            @include('partials.dean_header', ['title' => 'Dean Departments'])
+            @include('partials.dean_header', ['title' => 'Departments & Faculty Management'])
 
             <!-- DEPARTMENTS PAGE (now: straight to Programs, no department step) -->
             <div id="page-departments" class="page active">
@@ -59,61 +59,63 @@
                     }
                 @endphp
                 @if (session('success'))
-                    <div role="status" class="mx-5 mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+                    <div role="status" class="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
                         {{ session('success') }}</div>
                 @endif
                 @if (session('error'))
-                    <div role="alert" class="mx-5 mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+                    <div role="alert" class="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
                         {{ session('error') }}</div>
                 @endif
                 @if ($errors->any())
-                    <div role="alert" class="mx-5 mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+                    <div role="alert" class="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
                         {{ $errors->first() }}</div>
                 @endif
                 <div id="selected-program-tools" class="hidden">
                     @if ($selectedDepartment)
-                        <div class="mx-5 mt-5">
-                            <h2 class="text-lg font-bold">{{ $selectedDepartment->dept_code }} ·
+                        <div class="mt-5">
+                            <h2 class="text-2xl font-bold">{{ $selectedDepartment->dept_code }} ·
                                 {{ $selectedDepartment->dept_name }}</h2>
-                            <p class="mt-1 text-sm text-slate-500">Faculty and Department Chairperson Roster ·
+                            <p class="mt-1 text-base text-slate-500">Faculty and Department Chairperson Roster ·
                                 {{ $assignedCollege?->college_name }}</p>
                         </div>
-                        <div class="mx-5 mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                            <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Sections</p>
-                                <p class="mt-2 text-2xl font-bold text-slate-900">{{ $sectionCount }}</p>
-                                <p class="mt-1 text-xs text-slate-500">In this department, across academic years</p>
+                        <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <article class="stat-card shadow-sm">
+                                <div class="stat-card-bar bg-blue-600"></div>
+                                <div class="stat-icon">🗂️</div>
+                                <p class="stat-label">Sections</p>
+                                <p class="stat-value">{{ $sectionCount }}</p>
+                                <p class="stat-sub">In this department, across academic years</p>
                             </article>
-                            <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Assigned faculty
-                                </p>
-                                <p class="mt-2 text-2xl font-bold text-slate-900">{{ $facultyTotal }}</p>
-                                <p class="mt-1 text-xs text-slate-500">Faculty rostered in this department</p>
+                            <article class="stat-card shadow-sm">
+                                <div class="stat-card-bar bg-green-600"></div>
+                                <div class="stat-icon">👥</div>
+                                <p class="stat-label">Assigned Faculty</p>
+                                <p class="stat-value">{{ $facultyTotal }}</p>
+                                <p class="stat-sub">Faculty rostered in this department</p>
                             </article>
-                            <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Pending dean
-                                    review</p>
-                                <p class="mt-2 text-2xl font-bold text-amber-600">{{ $pendingReviewCount }}</p>
-                                <p class="mt-1 text-xs text-slate-500">PBS/PBT schedules awaiting your review this
-                                    semester</p>
+                            <article class="stat-card shadow-sm">
+                                <div class="stat-card-bar bg-amber-500"></div>
+                                <div class="stat-icon">⏳</div>
+                                <p class="stat-label">Pending Dean Review</p>
+                                <p class="stat-value text-amber-600">{{ $pendingReviewCount }}</p>
+                                <p class="stat-sub">PBS/PBT schedules awaiting your review this semester</p>
                             </article>
-                            <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Faculty workload
-                                    alerts</p>
-                                <p
-                                    class="mt-2 text-2xl font-bold {{ $workloadAttentionCount ? 'text-rose-600' : 'text-emerald-700' }}">
+                            <article class="stat-card shadow-sm">
+                                <div class="stat-card-bar bg-cyan-600"></div>
+                                <div class="stat-icon">⚠️</div>
+                                <p class="stat-label">Faculty Workload Alerts</p>
+                                <p class="stat-value {{ $workloadAttentionCount ? 'text-rose-600' : 'text-emerald-700' }}">
                                     {{ $workloadAttentionCount }}</p>
-                                <p class="mt-1 text-xs text-slate-500">Faculty near their limit or over the workload cap
-                                </p>
+                                <p class="stat-sub">Faculty near their limit or over the workload cap</p>
                             </article>
                         </div>
-                        <section class="mx-5 mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                            <div class="mt-5 grid gap-4">
+                        <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                            <div class="grid gap-5">
                                 <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                                     <div class="flex flex-wrap items-center justify-between gap-3">
                                         <div>
-                                            <h3 class="font-bold">Current Department Chairperson</h3>
-                                            <p class="mt-1 text-sm text-slate-600">
+                                            <h3 class="text-xl font-bold">Current Department Chairperson</h3>
+                                            <p class="mt-1 text-base text-slate-600">
                                                 {{ $currentChair?->user?->usr_name ?? 'No department chairperson is assigned' }}
                                             </p>
                                         </div>
@@ -140,17 +142,18 @@
 
                             <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0 flex-1">
-                                    <h3 class="font-bold">Faculty Members</h3>
-                                    <p class="text-sm text-slate-500">{{ $facultyTotal }} faculty assigned to this
+                                    <h3 class="text-xl font-bold">Faculty Members</h3>
+                                    <p class="text-base text-slate-500">{{ $facultyTotal }} faculty assigned to this
                                         department’s sections</p>
                                 </div>
                                 <div class="flex flex-wrap gap-2"><button type="button"
-                                        class="topbar-btn btn-secondary"
+                                        class="topbar-btn btn-secondary px-5 py-2.5 text-sm"
                                         onclick="showUtilityModal('replace-faculty-modal')">Assign / Designate Faculty
-                                        Member</button><button type="button" class="topbar-btn btn-primary"
+                                        Member</button><button type="button"
+                                        class="topbar-btn btn-primary px-5 py-2.5 text-sm"
                                         onclick="showUtilityModal('add-faculty-modal')">Add User Account</button></div>
                             </div>
-                            <div class="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3"
+                            <div class="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4"
                                 aria-label="Filter faculty roster">
                                 <input id="faculty-roster-search" type="search"
                                     class="field-input min-w-[220px] flex-1" placeholder="Search name, email, ID, rank, or department"
@@ -210,7 +213,7 @@
                                 </div>
                             </div>
                             <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
-                                <table class="w-full min-w-[900px] text-left text-sm">
+                                <table class="w-full min-w-[1100px] text-left text-sm">
                                     <thead class="bg-slate-50 text-xs uppercase text-slate-500">
                                         <tr>
                                             <th class="p-3">Name</th>
@@ -887,18 +890,17 @@
                     @endif
                     </div>
                     <div id="program-list-view" style="{{ $selectedDepartment ? 'display:none;' : '' }}">
-                    <div class="mx-5 mt-5 flex flex-wrap items-center justify-between gap-3">
+                    <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                    <div style="font-size:20px;font-weight:800;">Program Overview</div>
-                    <div style="font-size:13px;color:var(--text3);margin-top:3px;">Select a program to view
-                    details and faculty</div>
+                    <h1 class="text-2xl font-bold">Departments &amp; Faculty Management</h1>
+                    <p class="mt-1 text-base text-slate-500">Select a department to manage its faculty and chairperson.</p>
                     </div>
                     @if ($assignedCollege)
                     <button type="button" class="topbar-btn btn-primary"
                     onclick="showUtilityModal('add-department-modal')">+ Add Department</button>
                     @endif
                     </div>
-                    <div class="three-col mx-5 mt-4" id="program-list-grid"></div>
+                    <div class="three-col mt-5" id="program-list-grid"></div>
                     </div>
                     <div id="program-detail-view"
                     style="{{ $selectedDepartment ? 'display:block;' : 'display:none;' }}">
@@ -1165,7 +1167,7 @@
                             const titles = {
                                 'page-dashboard': 'Dean Dashboard',
                                 'page-faculty': 'Faculty Workload Overview',
-                                'page-departments': 'Program Overview',
+                                'page-departments': 'Departments & Faculty Management',
                                 'page-approvals': 'Schedule Approvals',
                                 'page-overload': 'Overload Alerts',
                                 'page-reports': 'Schedule Reports',
@@ -1473,13 +1475,13 @@
 
                             document.getElementById('program-list-view').style.display = 'none';
                             document.getElementById('program-detail-view').style.display = 'block';
-                            document.getElementById('topbar-title').textContent = p.code + ' — Faculty';
+                            document.getElementById('topbar-title').textContent = p.code + ' — Faculty Management';
                         }
 
                         function closeProgram() {
                             document.getElementById('program-detail-view').style.display = 'none';
                             document.getElementById('program-list-view').style.display = 'block';
-                            document.getElementById('topbar-title').textContent = 'Program Overview';
+                            document.getElementById('topbar-title').textContent = 'Departments & Faculty Management';
                             history.replaceState(null, '', @json(route('dean.departments')));
                         }
                     </script>

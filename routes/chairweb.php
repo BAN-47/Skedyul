@@ -32,6 +32,7 @@ Route::middleware(['auth', 'role:department_chair', 'audit.activity'])->prefix('
 
     // Faculty management (accounts + designation + load summary)
     Route::get('/faculty', [ChairFacultyController::class, 'index'])->name('chair.faculty.index');
+    Route::get('/faculty-load', fn () => redirect()->route('chair.faculty.index'));
     Route::post('/faculty', [ChairFacultyController::class, 'store'])->name('chair.faculty.store');
     Route::put('/faculty/{faculty}', [ChairFacultyController::class, 'update'])->name('chair.faculty.update');
     Route::delete('/faculty/{faculty}', [ChairFacultyController::class, 'destroy'])->name('chair.faculty.destroy');
