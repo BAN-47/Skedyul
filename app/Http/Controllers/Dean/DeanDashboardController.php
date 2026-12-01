@@ -97,13 +97,36 @@ class DeanDashboardController extends Controller
             ->merge($collegeStudyLoads->keys())
             ->unique()
             ->values();
-        $workloadOverrideQuery = WorkloadOverride::with(['faculty', 'course', 'section', 'approvedBy'])
+        $workloadOverrideQuery = WorkloadOverride::with(['faculty.program', 'course', 'section', 'approvedBy'])
             ->where('wlo_semester_id', $semester?->sem_id)
             ->whereIn('wlo_fac_id', $facultyIdsForOverrides);
-        $workloadOverrideCount = $semester ? (clone $workloadOverrideQuery)->count() : 0;
+
         $workloadOverrides = $semester
-            ? $workloadOverrideQuery->orderByDesc('created_at')->limit(10)->get()
+            ? $workloadOverrideQuery->orderByDesc('created_at')->get()
+                ->filter(fn ($override) => $facultyLoads->contains(
+                    fn ($load) => (string) $load['faculty']->fac_id === (string) $override->wlo_fac_id
+                ))
+                ->take(10)
+                ->values()
             : collect();
+        $workloadOverrideCount = $workloadOverrides->count();
+
+        // Hour totals per faculty, used by the override cards to open the timetable modal.
+        $overrideFacultyHours = $workloadOverrides->mapWithKeys(function ($override) use ($studyLoadsByFaculty) {
+            $loads = $studyLoadsByFaculty->get($override->wlo_fac_id, collect());
+            $shiftOf = fn ($load) => $load->section?->sec_is_evening ? 'evening' : ($load->sl_shift ?? 'day');
+            $dayHours = \App\Services\ScheduleAssignmentService::scheduledHoursForLoads(
+                $loads->filter(fn ($load) => $shiftOf($load) === 'day')
+            );
+            $eveningHours = \App\Services\ScheduleAssignmentService::scheduledHoursForLoads(
+                $loads->filter(fn ($load) => $shiftOf($load) === 'evening')
+            );
+
+            return [(string) $override->wlo_fac_id => [
+                'day' => round($dayHours, 1),
+                'evening' => round($eveningHours, 1),
+            ]];
+        });
 
         $deptSummary = $programs->map(function ($program) use ($facultyLoads) {
             $programFacultyLoads = $facultyLoads->filter(
@@ -276,8 +299,14 @@ class DeanDashboardController extends Controller
             ->values();
 
         $topFacultyIds = $topFaculty->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $overrideFacultyIds = $workloadOverrides
+            ->pluck('wlo_fac_id')
+            ->filter()
+            ->map(fn ($id) => (string) $id)
+            ->all();
+        $timetableFacultyIds = array_values(array_unique(array_merge($topFacultyIds, $overrideFacultyIds)));
         $topFacultySchedules = $collegeSchedules
-            ->filter(fn ($item) => in_array((string) $item['faculty_id'], $topFacultyIds, true))
+            ->filter(fn ($item) => in_array((string) $item['faculty_id'], $timetableFacultyIds, true))
             ->groupBy('faculty_id')
             ->map(fn ($schedules) => $schedules->map(fn ($item) => collect($item)
                 ->except(['faculty', 'day_key', 'hours', 'faculty_id'])
@@ -352,6 +381,7 @@ class DeanDashboardController extends Controller
             'overloadCount',
             'workloadOverrideCount',
             'workloadOverrides',
+            'overrideFacultyHours',
             'deptSummary',
             'subjectsTotal',
             'subjectsPlotted',

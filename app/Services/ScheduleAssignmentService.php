@@ -718,7 +718,13 @@ class ScheduleAssignmentService
             Schedule::whereIn('sch_id', $schedulesToDelete->pluck('sch_id'))->delete();
 
             // Keep a study load while it still has schedules on another day.
-            Study_Load::whereIn('sl_id', $loadIds)->whereDoesntHave('schedules')->delete();
+            $emptyLoadIds = Study_Load::whereIn('sl_id', $loadIds)->whereDoesntHave('schedules')->pluck('sl_id');
+            Study_Load::whereIn('sl_id', $emptyLoadIds)->delete();
+
+            // Overrides tied to a study load that no longer has any schedule are stale, drop them.
+            if ($emptyLoadIds->isNotEmpty()) {
+                WorkloadOverride::whereIn('wlo_load_id', $emptyLoadIds)->delete();
+            }
             if (!app(UnassignedFacultyService::class)->isPlaceholder($facultyId)) {
                 $this->syncWorkload($facultyId, $semesterId);
             }
