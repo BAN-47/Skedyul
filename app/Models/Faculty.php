@@ -34,16 +34,12 @@ class Faculty extends Model
         'fac_last_name',
         'fac_suffix',
         'fac_employee_id',
+        'fac_phone_number',
+        'fac_address',
         'fac_gender',
         'fac_civil_status',
         'fac_dob',
         'fac_nationality',
-
-        // Contact Information
-        'fac_phone_number',
-        'fac_address',
-
-        // Faculty-only information
         'fac_employment_type',
         'fac_rank',
         'fac_special_position',
