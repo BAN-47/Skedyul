@@ -121,18 +121,36 @@
                     </div>
                     <div class="space-y-3">
                         @forelse($workloadOverrides ?? [] as $override)
-                            <article class="rounded-xl border border-rose-100 bg-rose-50/60 p-3">
+                            @php
+                                $overrideHours = $overrideFacultyHours[(string) $override->wlo_fac_id] ?? ['day' => 0, 'evening' => 0];
+                                $overrideName = trim(($override->faculty?->fac_first_name ?? '') . ' ' . ($override->faculty?->fac_last_name ?? '')) ?: 'Faculty member';
+                            @endphp
+                            <article class="rounded-xl border border-rose-100 bg-rose-50/60 p-3 transition hover:border-rose-200 hover:bg-rose-100/70">
                                 <div class="flex flex-wrap items-start justify-between gap-2">
                                     <div>
                                         <div class="font-semibold text-slate-800">
-                                            {{ trim(($override->faculty?->fac_first_name ?? '') . ' ' . ($override->faculty?->fac_last_name ?? '')) ?: 'Faculty member' }}
+                                            {{ $overrideName }}
                                             <span class="font-normal text-slate-500">· {{ $override->course?->course_code ?? 'Course' }} · {{ $override->section?->sec_name ?? 'Section not set' }}</span>
                                         </div>
                                         <div class="mt-1 text-xs font-semibold text-rose-800">
                                             {{ $override->wlo_hours_after + 0 }} / {{ $override->wlo_cap_hours + 0 }} teaching hours · {{ $override->wlo_designation ?: ucfirst($override->wlo_shift) }}
                                         </div>
                                     </div>
-                                    <span class="text-xs text-slate-500">{{ $override->created_at?->format('M j, Y') }}</span>
+                                    <div class="flex items-center gap-3">
+                                        <span class="text-xs text-slate-500">{{ $override->created_at?->format('M j, Y') }}</span>
+                                        @if ($override->faculty)
+                                            <button type="button"
+                                                data-faculty-id="{{ $override->faculty->fac_id }}"
+                                                data-faculty-name="{{ $overrideName }}"
+                                                data-faculty-role="{{ $override->faculty->fac_rank ?? 'Faculty' }} · {{ $override->faculty->program?->dept_code ?? 'Department' }}"
+                                                data-day-hours="{{ $overrideHours['day'] }}"
+                                                data-evening-hours="{{ $overrideHours['evening'] }}"
+                                                onclick="openDeanTimetable(this)"
+                                                class="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50">
+                                                View Timetable
+                                            </button>
+                                        @endif
+                                    </div>
                                 </div>
                                 <p class="mt-2 text-sm text-slate-700">{{ $override->wlo_reason }}</p>
                                 <div class="mt-1 text-xs text-slate-500">Approved by {{ $override->approvedBy?->usr_name ?? 'Unknown' }}</div>
