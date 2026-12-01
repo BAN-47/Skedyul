@@ -30,10 +30,10 @@
                     <span class="badge badge-blue text-[11px]">
                         {{ $program->prog_code ?? ($department->dept_code ?? 'DEPT') }}
                         @if ($academicYear)
-                            &middot; {{ $academicYear->ay_academic_year }}
+                        &middot; {{ $academicYear->ay_academic_year }}
                         @endif
                         @if ($semester)
-                            &middot; {{ $semester->sem_name }}
+                        &middot; {{ $semester->sem_name }}
                         @endif
                     </span>
                     <div class="relative flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-slate-100 text-slate-600 text-[13px] font-semibold cursor-pointer hover:bg-slate-200 transition"
@@ -54,12 +54,14 @@
             <div class="page-content">
 
                 @if (session('success'))
-                    <div role="status" class="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
-                        {{ session('success') }}</div>
+                <div role="status" class="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+                    {{ session('success') }}
+                </div>
                 @endif
                 @if ($errors->any())
-                    <div role="alert" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
-                        {{ $errors->first() }}</div>
+                <div role="alert" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+                    {{ $errors->first() }}
+                </div>
                 @endif
 
                 <div class="mb-5 flex flex-wrap items-center justify-between gap-4">
@@ -78,9 +80,9 @@
                         <select id="faculty-load-semester" name="semester" onchange="this.form.submit()"
                             class="min-w-[220px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800">
                             @foreach ($semesters as $option)
-                                <option value="{{ $option->sem_id }}" @selected(($semester?->sem_id ?? '') === $option->sem_id)>
-                                    {{ $option->label }}
-                                </option>
+                            <option value="{{ $option->sem_id }}" @selected(($semester?->sem_id ?? '') === $option->sem_id)>
+                                {{ $option->label }}
+                            </option>
                             @endforeach
                         </select>
                         <span class="max-w-[260px] text-[11px] text-slate-400">Loads change by semester; account status
@@ -184,159 +186,164 @@
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     @forelse($facultyLoad as $fl)
-                                        <tr class="bg-white" data-load-row
-                                            data-employment="{{ $fl['employment'] ?? 'full_time' }}"
-                                            data-account-status="{{ $fl['is_active'] ? 'active' : 'inactive' }}"
-                                            data-designated="{{ $fl['special_position'] ? '1' : '0' }}"
-                                            data-load-status="{{ $fl['status_color'] === 'rose' ? 'attention' : ($fl['status_color'] === 'amber' ? 'attention' : ($fl['status'] === 'Within Limit' ? 'available' : 'no_load')) }}"
-                                            data-search="{{ strtolower($fl['name'] . ' ' . $fl['email'] . ' ' . $fl['employee_id'] . ' ' . $fl['rank'] . ' ' . $fl['employment'] . ' ' . ($fl['special_position'] ?? '') . ' ' . $fl['subjects'] . ' ' . $fl['status'] . ' ' . collect($fl['workload_overrides'])->pluck('reason')->implode(' ')) }}">
-                                            <td>
-                                                <div class="flex min-w-[200px] items-center gap-3">
-                                                    <span
-                                                        class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-sm font-bold text-blue-700">
-                                                        @if ($fl['profile_image'])
-                                                            <img src="{{ \App\Services\ProfileImageStorage::url($fl['profile_image'], 'faculty_profile') }}"
-                                                                alt="{{ $fl['name'] }} profile photo"
-                                                                class="h-full w-full object-cover">@else{{ strtoupper(mb_substr($fl['name'], 0, 1)) }}
-                                                        @endif
-                                                    </span>
-                                                    <span class="min-w-0"><span
-                                                            class="block truncate font-semibold">{{ $fl['name'] }}</span><span
-                                                            class="block truncate text-xs text-slate-500">{{ $fl['email'] ?? 'No linked account' }}</span></span>
-                                                </div>
-                                            </td>
-                                            <td class="p-3">
-                                                <div>{{ $fl['rank'] ?: 'Faculty' }}</div>
-                                                <div class="text-xs text-slate-500">
-                                                    {{ $fl['special_position'] ?: 'No special designation' }}</div>
-                                            </td>
-                                            <td class="p-3">
-                                                {{ $fl['employment'] === 'part_time' ? 'Part-time' : 'Full-time' }}<div
-                                                    class="mt-1"><span
-                                                        class="badge {{ $fl['is_active'] ? 'badge-green' : 'badge-amber' }}">{{ $fl['is_active'] ? 'Active' : 'Inactive' }}</span>
-                                                </div>
-                                            </td>
-                                            <td class="p-3"><strong
-                                                    class="text-emerald-700">{{ number_format($fl['day']['total_hours'], 1) }}h</strong><span
-                                                    class="text-xs text-slate-400"> /
-                                                    {{ $fl['day']['max_hours'] }}h</span>
-                                                @if ($fl['employment'] === 'part_time')
-                                                    <div class="text-xs text-slate-400">Part of shared cap</div>
-                                                @endif
-                                            </td>
-                                            <td class="p-3"><strong
-                                                    class="text-indigo-700">{{ number_format($fl['evening']['total_hours'], 1) }}h</strong><span
-                                                    class="text-xs text-slate-400"> /
-                                                    {{ $fl['evening']['max_hours'] }}h</span>
-                                                @if ($fl['employment'] === 'part_time')
-                                                    <div class="text-xs text-slate-400">Part of shared cap</div>
-                                                @endif
-                                            </td>
-                                            <td class="p-3"><span
-                                                    class="badge {{ $fl['status_color'] === 'rose' ? 'badge-red' : ($fl['status_color'] === 'amber' ? 'badge-amber' : ($fl['status_color'] === 'emerald' ? 'badge-green' : 'badge-grey')) }}">{{ $fl['status'] }}</span>
-                                            </td>
-                                            <td class="w-[10%] p-3 break-words">
-                                                @if ($fl['workload_override_count'] > 0)
-                                                    <details>
-                                                        <summary class="cursor-pointer font-semibold text-rose-700">
-                                                            {{ $fl['workload_override_count'] }} recorded · View
-                                                            reasons</summary>
-                                                        <div class="mt-2 space-y-2">
-                                                            @foreach ($fl['workload_overrides']->take(3) as $override)
-                                                                <div
-                                                                    class="rounded-lg border border-rose-100 bg-rose-50 p-2 text-xs">
-                                                                    <div class="font-semibold">
-                                                                        {{ $override['hours_after'] }} /
-                                                                        {{ $override['cap_hours'] }}h ·
-                                                                        {{ $override['designation'] }}</div>
-                                                                    <p class="mt-1 text-slate-700">
-                                                                        {{ $override['reason'] }}</p>
-                                                                    <div class="mt-1 text-slate-500">By
-                                                                        {{ $override['approved_by'] }} ·
-                                                                        {{ $override['created_at']?->format('M j, Y') }}
-                                                                    </div>
-                                                                </div>
-                                                            @endforeach
+                                    <tr class="bg-white" data-load-row
+                                        data-employment="{{ $fl['employment'] ?? 'full_time' }}"
+                                        data-account-status="{{ $fl['is_active'] ? 'active' : 'inactive' }}"
+                                        data-designated="{{ $fl['special_position'] ? '1' : '0' }}"
+                                        data-load-status="{{ $fl['status_color'] === 'rose' ? 'attention' : ($fl['status_color'] === 'amber' ? 'attention' : ($fl['status'] === 'Within Limit' ? 'available' : 'no_load')) }}"
+                                        data-search="{{ strtolower($fl['name'] . ' ' . $fl['email'] . ' ' . $fl['employee_id'] . ' ' . $fl['rank'] . ' ' . $fl['employment'] . ' ' . ($fl['special_position'] ?? '') . ' ' . $fl['subjects'] . ' ' . $fl['status'] . ' ' . collect($fl['workload_overrides'])->pluck('reason')->implode(' ')) }}">
+                                        <td>
+                                            <div class="flex min-w-[200px] items-center gap-3">
+                                                <span
+                                                    class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+                                                    @if ($fl['profile_image'])
+                                                    <img src="{{ \App\Services\ProfileImageStorage::url($fl['profile_image'], 'faculty_profile') }}"
+                                                        alt="{{ $fl['name'] }} profile photo"
+                                                        class="h-full w-full object-cover">@else{{ strtoupper(mb_substr($fl['name'], 0, 1)) }}
+                                                    @endif
+                                                </span>
+                                                <span class="min-w-0"><span
+                                                        class="block truncate font-semibold">{{ $fl['name'] }}</span><span
+                                                        class="block truncate text-xs text-slate-500">{{ $fl['email'] ?? 'No linked account' }}</span></span>
+                                            </div>
+                                        </td>
+                                        <td class="p-3">
+                                            <div>{{ $fl['rank'] ?: 'Faculty' }}</div>
+                                            <div class="text-xs text-slate-500">
+                                                {{ $fl['special_position'] ?: 'No special designation' }}
+                                            </div>
+                                        </td>
+                                        <td class="p-3">
+                                            {{ $fl['employment'] === 'part_time' ? 'Part-time' : 'Full-time' }}
+                                            <div
+                                                class="mt-1"><span
+                                                    class="badge {{ $fl['is_active'] ? 'badge-green' : 'badge-amber' }}">{{ $fl['is_active'] ? 'Active' : 'Inactive' }}</span>
+                                            </div>
+                                        </td>
+                                        <td class="p-3"><strong
+                                                class="text-emerald-700">{{ number_format($fl['day']['total_hours'], 1) }}h</strong><span
+                                                class="text-xs text-slate-400"> /
+                                                {{ $fl['day']['max_hours'] }}h</span>
+                                            @if ($fl['employment'] === 'part_time')
+                                            <div class="text-xs text-slate-400">Part of shared cap</div>
+                                            @endif
+                                        </td>
+                                        <td class="p-3"><strong
+                                                class="text-indigo-700">{{ number_format($fl['evening']['total_hours'], 1) }}h</strong><span
+                                                class="text-xs text-slate-400"> /
+                                                {{ $fl['evening']['max_hours'] }}h</span>
+                                            @if ($fl['employment'] === 'part_time')
+                                            <div class="text-xs text-slate-400">Part of shared cap</div>
+                                            @endif
+                                        </td>
+                                        <td class="p-3"><span
+                                                class="badge {{ $fl['status_color'] === 'rose' ? 'badge-red' : ($fl['status_color'] === 'amber' ? 'badge-amber' : ($fl['status_color'] === 'emerald' ? 'badge-green' : 'badge-grey')) }}">{{ $fl['status'] }}</span>
+                                        </td>
+                                        <td class="w-[10%] p-3 break-words">
+                                            @if ($fl['workload_override_count'] > 0)
+                                            <details>
+                                                <summary class="cursor-pointer font-semibold text-rose-700">
+                                                    {{ $fl['workload_override_count'] }} recorded · View
+                                                    reasons
+                                                </summary>
+                                                <div class="mt-2 space-y-2">
+                                                    @foreach ($fl['workload_overrides']->take(3) as $override)
+                                                    <div
+                                                        class="rounded-lg border border-rose-100 bg-rose-50 p-2 text-xs">
+                                                        <div class="font-semibold">
+                                                            {{ $override['hours_after'] }} /
+                                                            {{ $override['cap_hours'] }}h ·
+                                                            {{ $override['designation'] }}
                                                         </div>
-                                                    </details>
-                                                @else
-                                                    <span class="text-xs text-slate-400">None</span>
-                                                @endif
-                                            </td>
-                                            <td class="w-[11%] min-w-[145px] p-3">
-                                                @if ($fl['can_manage'])
-                                                    <div class="flex justify-end gap-1.5">
-                                                        @php($designationAction = $fl['special_position'] ? 'Edit designation' : 'Assign designation')
-                                                        <button type="button" data-designation-edit
-                                                            data-id="{{ $fl['id'] }}"
-                                                            data-name="{{ $fl['name'] }}"
-                                                            data-position="{{ $fl['special_position'] ?? '' }}"
-                                                            data-employment="{{ $fl['employment'] }}"
-                                                            title="{{ $designationAction }}"
-                                                            aria-label="{{ $designationAction }}"
-                                                            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 transition hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
-                                                            <svg aria-hidden="true" viewBox="0 0 24 24"
-                                                                fill="none" stroke="currentColor"
-                                                                stroke-width="1.8" class="h-4 w-4">
-                                                                <path stroke-linecap="round" stroke-linejoin="round"
-                                                                    d="M12 3.5 14.6 9l6.1.8-4.4 4.3 1 6.1-5.3-2.9-5.3 2.9 1-6.1-4.4-4.3L9.4 9 12 3.5Z" />
-                                                            </svg>
-                                                        </button>
-                                                        <button type="button" data-edit-faculty
-                                                            data-id="{{ $fl['id'] }}"
-                                                            data-first-name="{{ $fl['first_name'] }}"
-                                                            data-middle-name="{{ $fl['middle_name'] }}"
-                                                            data-last-name="{{ $fl['last_name'] }}"
-                                                            data-suffix="{{ $fl['suffix'] }}"
-                                                            data-email="{{ $fl['email'] }}"
-                                                            data-employee-id="{{ $fl['employee_id'] }}"
-                                                            data-phone="{{ $fl['phone_number'] }}"
-                                                            data-address="{{ $fl['address'] }}"
-                                                            data-rank="{{ $fl['rank'] }}"
-                                                            data-employment="{{ $fl['employment'] ?? 'full_time' }}"
-                                                            data-active="{{ $fl['is_active'] ? '1' : '0' }}"
-                                                            data-position="{{ $fl['special_position'] ?? '' }}"
-                                                            title="Edit faculty" aria-label="Edit faculty"
-                                                            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
-                                                            <svg aria-hidden="true" viewBox="0 0 24 24"
-                                                                fill="none" stroke="currentColor"
-                                                                stroke-width="1.8" class="h-4 w-4">
-                                                                <path stroke-linecap="round" stroke-linejoin="round"
-                                                                    d="m15.2 5.2 3.6 3.6M4 20l4.2-.9L19.2 8.1a2.5 2.5 0 0 0-3.5-3.5L4.7 15.6 4 20Z" />
-                                                            </svg>
-                                                        </button>
-                                                        <form method="POST"
-                                                            action="{{ route('chair.faculty_load.faculty.destroy', ['faculty' => $fl['id']]) }}"
-                                                            onsubmit="return confirm('Delete this faculty account?');">
-                                                            @csrf
-                                                            @method('DELETE')
-                                                            <input type="hidden" name="semester"
-                                                                value="{{ $semester?->sem_id }}">
-                                                            <button type="submit" title="Delete faculty account"
-                                                                aria-label="Delete faculty account"
-                                                                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2">
-                                                                <svg aria-hidden="true" viewBox="0 0 24 24"
-                                                                    fill="none" stroke="currentColor"
-                                                                    stroke-width="1.8" class="h-4 w-4">
-                                                                    <path stroke-linecap="round"
-                                                                        stroke-linejoin="round"
-                                                                        d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" />
-                                                                </svg>
-                                                            </button>
-                                                        </form>
+                                                        <p class="mt-1 text-slate-700">
+                                                            {{ $override['reason'] }}
+                                                        </p>
+                                                        <div class="mt-1 text-slate-500">By
+                                                            {{ $override['approved_by'] }} ·
+                                                            {{ $override['created_at']?->format('M j, Y') }}
+                                                        </div>
                                                     </div>
-                                                @else
-                                                    <span class="text-xs text-slate-400">Managed by another
-                                                        department</span>
-                                                @endif
-                                            </td>
-                                        </tr>
+                                                    @endforeach
+                                                </div>
+                                            </details>
+                                            @else
+                                            <span class="text-xs text-slate-400">None</span>
+                                            @endif
+                                        </td>
+                                        <td class="w-[11%] min-w-[145px] p-3">
+                                            @if ($fl['can_manage'])
+                                            <div class="flex justify-end gap-1.5">
+                                                @php($designationAction = $fl['special_position'] ? 'Edit designation' : 'Assign designation')
+                                                <button type="button" data-designation-edit
+                                                    data-id="{{ $fl['id'] }}"
+                                                    data-name="{{ $fl['name'] }}"
+                                                    data-position="{{ $fl['special_position'] ?? '' }}"
+                                                    data-employment="{{ $fl['employment'] }}"
+                                                    title="{{ $designationAction }}"
+                                                    aria-label="{{ $designationAction }}"
+                                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 transition hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24"
+                                                        fill="none" stroke="currentColor"
+                                                        stroke-width="1.8" class="h-4 w-4">
+                                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                                            d="M12 3.5 14.6 9l6.1.8-4.4 4.3 1 6.1-5.3-2.9-5.3 2.9 1-6.1-4.4-4.3L9.4 9 12 3.5Z" />
+                                                    </svg>
+                                                </button>
+                                                <button type="button" data-edit-faculty
+                                                    data-id="{{ $fl['id'] }}"
+                                                    data-first-name="{{ $fl['first_name'] }}"
+                                                    data-middle-name="{{ $fl['middle_name'] }}"
+                                                    data-last-name="{{ $fl['last_name'] }}"
+                                                    data-suffix="{{ $fl['suffix'] }}"
+                                                    data-email="{{ $fl['email'] }}"
+                                                    data-employee-id="{{ $fl['employee_id'] }}"
+                                                    data-phone="{{ $fl['phone_number'] }}"
+                                                    data-address="{{ $fl['address'] }}"
+                                                    data-rank="{{ $fl['rank'] }}"
+                                                    data-employment="{{ $fl['employment'] ?? 'full_time' }}"
+                                                    data-active="{{ $fl['is_active'] ? '1' : '0' }}"
+                                                    data-position="{{ $fl['special_position'] ?? '' }}"
+                                                    title="Edit faculty" aria-label="Edit faculty"
+                                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                                                    <svg aria-hidden="true" viewBox="0 0 24 24"
+                                                        fill="none" stroke="currentColor"
+                                                        stroke-width="1.8" class="h-4 w-4">
+                                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                                            d="m15.2 5.2 3.6 3.6M4 20l4.2-.9L19.2 8.1a2.5 2.5 0 0 0-3.5-3.5L4.7 15.6 4 20Z" />
+                                                    </svg>
+                                                </button>
+                                                <form method="POST"
+                                                    action="{{ route('chair.faculty_load.faculty.destroy', ['faculty' => $fl['id']]) }}"
+                                                    onsubmit="return confirm('Delete this faculty account?');">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <input type="hidden" name="semester"
+                                                        value="{{ $semester?->sem_id }}">
+                                                    <button type="submit" title="Delete faculty account"
+                                                        aria-label="Delete faculty account"
+                                                        class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2">
+                                                        <svg aria-hidden="true" viewBox="0 0 24 24"
+                                                            fill="none" stroke="currentColor"
+                                                            stroke-width="1.8" class="h-4 w-4">
+                                                            <path stroke-linecap="round"
+                                                                stroke-linejoin="round"
+                                                                d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                                                        </svg>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                            @else
+                                            <span class="text-xs text-slate-400">Managed by another
+                                                department</span>
+                                            @endif
+                                        </td>
+                                    </tr>
                                     @empty
-                                        <tr>
-                                            <td colspan="8" class="p-8 text-center text-slate-500">No faculty in
-                                                this
-                                                department yet.</td>
-                                        </tr>
+                                    <tr>
+                                        <td colspan="8" class="p-8 text-center text-slate-500">No faculty in
+                                            this
+                                            department yet.</td>
+                                    </tr>
                                     @endforelse
                                     <tr id="faculty-load-no-results" class="hidden">
                                         <td colspan="8" class="p-8 text-center text-slate-500">No faculty match
@@ -404,7 +411,7 @@
                         <select name="rank" class="field-input mt-1 w-full">
                             <option value="">Select rank</option>
                             @foreach (['Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
-                                <option value="{{ $rank }}">{{ $rank }}</option>
+                            <option value="{{ $rank }}">{{ $rank }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -418,7 +425,7 @@
                         <select name="special_position" class="field-input mt-1 w-full">
                             <option value="">None</option>
                             @foreach ($designations as $designation)
-                                <option value="{{ $designation->name }}">{{ $designation->name }}</option>
+                            <option value="{{ $designation->name }}">{{ $designation->name }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -500,7 +507,7 @@
                         <select id="edit-rank" name="rank" class="field-input mt-1 w-full">
                             <option value="">Select rank</option>
                             @foreach (['Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
-                                <option value="{{ $rank }}">{{ $rank }}</option>
+                            <option value="{{ $rank }}">{{ $rank }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -520,7 +527,7 @@
                         <select id="edit-special-position" name="special_position" class="field-input mt-1 w-full">
                             <option value="">None</option>
                             @foreach ($designations as $designation)
-                                <option value="{{ $designation->name }}">{{ $designation->name }}</option>
+                            <option value="{{ $designation->name }}">{{ $designation->name }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -614,8 +621,9 @@
                     <select id="designation-select" name="special_position" class="field-input mt-1 w-full">
                         <option value="">No special designation</option>
                         @foreach ($designations as $d)
-                            <option value="{{ $d->name }}" data-max-hours="{{ $d->day_cap }}">
-                                {{ $d->name }}</option>
+                        <option value="{{ $d->name }}" data-max-hours="{{ $d->day_cap }}">
+                            {{ $d->name }}
+                        </option>
                         @endforeach
                     </select>
                     <div id="designation-cap-note" class="mt-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-800"></div>
@@ -865,7 +873,12 @@
 
             function syncDesignationCap() {
                 const option = designationSelect.selectedOptions[0];
-                const positionCap = option?.dataset.maxHours || {{ \App\Services\ScheduleAssignmentService::TOTAL_MAX_HOURS }};
+                const positionCap = option?.dataset.maxHours || {
+                    {
+                        \
+                        App\ Services\ ScheduleAssignmentService::TOTAL_MAX_HOURS
+                    }
+                };
                 designationCapNote.textContent = designationEmployment === 'part_time' ?
                     `Part-time faculty have a shared {{ \App\Services\ScheduleAssignmentService::PART_TIME_MAX_HOURS }}-hour limit across Day and Evening. The selected designation does not replace this shared limit.` :
                     `This designation sets the Day teaching limit to ${positionCap} hours. The Evening limit remains {{ \App\Services\ScheduleAssignmentService::EVENING_MAX_HOURS }} hours.`;
