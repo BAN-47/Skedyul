@@ -60,8 +60,8 @@
         </a>
 
 
-        <a href="{{ route('chair.faculty_load') }}"
-            class="nav-item {{ request()->routeIs('chair.faculty_load') ? 'active' : '' }}">
+        <a href="{{ route('chair.faculty.index') }}"
+            class="nav-item {{ request()->routeIs('chair.faculty.*') ? 'active' : '' }}">
             <span class="nav-icon"><i class="ti ti-users" aria-hidden="true"></i></span> Faculty Management
         </a>
 

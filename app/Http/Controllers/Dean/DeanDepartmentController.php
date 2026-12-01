@@ -25,7 +25,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
-use Illuminate\Pagination\LengthAwarePaginator;
 
 class DeanDepartmentController extends Controller
 {
@@ -234,12 +233,12 @@ class DeanDepartmentController extends Controller
             'usr_last_name' => ['required', 'string', 'max:150', 'not_regex:/[<>]/', 'regex:/^[\p{L}\p{N}\s-]+$/u'],
             'usr_suffix' => ['nullable', 'string', 'max:20', 'not_regex:/[<>]/', 'regex:/^[\p{L}\p{N}\s-]+$/u'],
             'usr_email' => ['required', 'string', 'max:255', 'not_regex:/[<>]/', 'email'],
-            'password' => ['required', 'not_regex:/[<>]/', 'string', 'min:8'],
+            'password' => ['required', 'not_regex:/[<>]/', 'string', 'min:8', 'confirmed'],
             'usr_employee_id' => ['nullable', 'string', 'max:255', 'not_regex:/[<>]/', 'regex:/^[\p{L}\p{N}\s-]+$/u'],
-            'usr_rank_title' => ['nullable', 'string', 'max:255', 'not_regex:/[<>]/', 'regex:/^[\p{L}\p{N}\s-]+$/u'],
-            'role_phone_number' => ['required', 'string', 'max:20', 'not_regex:/[<>]/', 'regex:/^\\+[1-9]\\d{1,3}\\d{7,10}$/'],
+            'usr_rank_title' => ['required', 'string', 'max:255', 'not_regex:/[<>]/', 'regex:/^[\p{L}\p{N}\s-]+$/u'],
+            'role_phone_number' => ['nullable', 'string', 'max:20', 'not_regex:/[<>]/', 'regex:/^\\+[1-9]\\d{1,3}\\d{7,10}$/'],
             'role_address' => ['nullable', 'string', 'max:255', 'not_regex:/[<>]/'],
-            'employment_type' => ['required', Rule::in(['full_time', 'part_time'])],
+            'employment_type' => ['nullable', Rule::in(['full_time', 'part_time'])],
             'special_position' => ['nullable', Rule::in(Designation::pluck('name')->toArray())],
             'usr_gender' => ['nullable', 'string', 'max:255', 'not_regex:/[<>]/', 'regex:/^[\p{L}\p{N}\s-]+$/u'],
             'usr_civil_status' => ['nullable', 'string', 'max:255', 'not_regex:/[<>]/', 'regex:/^[\p{L}\p{N}\s-]+$/u'],
@@ -281,9 +280,9 @@ class DeanDepartmentController extends Controller
                 'fac_civil_status' => $data['usr_civil_status'] ?? null,
                 'fac_dob' => $data['usr_dob'] ?? null,
                 'fac_nationality' => $data['usr_nationality'] ?? null,
-                'fac_phone_number' => $data['role_phone_number'],
+                'fac_phone_number' => $data['role_phone_number'] ?? '0000000000',
                 'fac_address' => $data['role_address'] ?? null,
-                'fac_employment_type' => $data['employment_type'],
+                'fac_employment_type' => $data['employment_type'] ?? 'full_time',
                 'fac_rank' => $data['usr_rank_title'] ?? null,
                 'fac_special_position' => $data['special_position'] ?? null,
                 'fac_special_position_max_hours' => $data['special_position']
@@ -615,16 +614,7 @@ class DeanDepartmentController extends Controller
                 );
             }
             $facultyRosterTotal = $facultyRoster->count();
-            $lastFacultyPage = max(1, (int) ceil($facultyRosterTotal / 10));
-            $facultyPage = min(max(1, LengthAwarePaginator::resolveCurrentPage('faculty_page')), $lastFacultyPage);
-            $facultyMembers = new LengthAwarePaginator(
-                $facultyRoster->forPage($facultyPage, 10)->values(),
-                $facultyRosterTotal,
-                10,
-                $facultyPage,
-                ['path' => LengthAwarePaginator::resolveCurrentPath(), 'pageName' => 'faculty_page', 'query' => request()->query()]
-            );
-            $facultyMembers->fragment('program-detail-view');
+            $facultyMembers = $facultyRoster->values();
             $currentChair = Dept_Chair::with('user')->where('dc_dept_id', $selectedDepartment->dept_id)->first();
             $currentDean = Dean::with('user')->where('dean_college_id', $assignedCollege->college_id)->first();
             $deanHistory = Audit_Log::with('user')

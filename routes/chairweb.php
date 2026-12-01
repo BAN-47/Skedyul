@@ -4,7 +4,6 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Chair\ChairController;
 use App\Http\Controllers\Chair\ChairSubjectController;
 use App\Http\Controllers\Chair\ChairRoomController;
-use App\Http\Controllers\Chair\ChairFacultyLoadController;
 use App\Http\Controllers\Chair\ChairSettingsController;
 use App\Http\Controllers\Chair\PbsController;
 use App\Http\Controllers\Chair\PbsSubmissionController;
@@ -18,22 +17,27 @@ use App\Http\Controllers\Chair\ExportPreviewController;
 use App\Http\Controllers\Chair\UnassignedFacultyController;
 use App\Http\Controllers\Chair\RoomUtilizationController;
 
+use App\Http\Controllers\Chair\ChairFacultyController;
+
 Route::middleware(['auth', 'role:department_chair', 'audit.activity'])->prefix('chair')->group(function () {
     // Chair dashboard
     Route::get('/dashboard', [ChairController::class, 'index'])->name('chair.dashboard');
+
+    // Notifications
     Route::get('/notifications', [ChairSettingsController::class, 'notificationsList'])->name('chair.notifications.index');
     Route::get('/notifications/unread-count', [ChairSettingsController::class, 'unreadNotificationsCount'])->name('chair.notifications.unread-count');
     Route::post('/notifications/read-all', [ChairController::class, 'markAllNotificationsRead'])->name('chair.notifications.read-all');
     Route::post('/notifications/{notification}/read', [ChairController::class, 'markNotificationRead'])->name('chair.notifications.read');
     Route::post('/notifications/report-admin', [ChairSettingsController::class, 'reportAdminIssue'])->name('chair.notifications.report-admin');
 
-    // Chair faculty load
-    Route::get('/faculty-load', [ChairFacultyLoadController::class, 'index'])->name('chair.faculty_load');
-    Route::post('/faculty-load/faculty', [ChairFacultyLoadController::class, 'storeFaculty'])->name('chair.faculty_load.faculty.store');
-    Route::put('/faculty-load/faculty/{faculty}', [ChairFacultyLoadController::class, 'updateFaculty'])->name('chair.faculty_load.faculty.update');
-    Route::delete('/faculty-load/faculty/{faculty}', [ChairFacultyLoadController::class, 'destroyFaculty'])->name('chair.faculty_load.faculty.destroy');
-    Route::post('/faculty-load/assign', [ChairFacultyLoadController::class, 'assign'])->name('chair.faculty_load.assign');
-    Route::put('/faculty-load/{faculty}/special-position', [ChairFacultyLoadController::class, 'updateSpecialPosition'])->name('chair.faculty_load.special-position');
+    // Faculty management (accounts + designation + load summary)
+    Route::get('/faculty', [ChairFacultyController::class, 'index'])->name('chair.faculty.index');
+    Route::post('/faculty', [ChairFacultyController::class, 'store'])->name('chair.faculty.store');
+    Route::put('/faculty/{faculty}', [ChairFacultyController::class, 'update'])->name('chair.faculty.update');
+    Route::delete('/faculty/{faculty}', [ChairFacultyController::class, 'destroy'])->name('chair.faculty.destroy');
+    Route::put('/faculty/{faculty}/special-position', [ChairFacultyController::class, 'updateSpecialPosition'])->name('chair.faculty.special-position');
+    Route::post('/faculty/assign', [ChairFacultyController::class, 'assign'])->name('chair.faculty.assign');
+    Route::delete('/faculty/load/{id}', [ChairFacultyController::class, 'unassign'])->name('chair.faculty.unassign');
 
     // PBS — Program by Section
     Route::get('/pbs', [PbsController::class, 'index'])->name('chair.pbs');

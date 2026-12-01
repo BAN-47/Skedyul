@@ -166,4 +166,18 @@ class DeanDepartmentValidationTest extends TestCase
                     'fac_address' => 'Angle brackets (< and >) are not allowed.',
                 ]);
     }
+
+    public function test_dean_add_faculty_requires_the_marked_fields_without_phone_or_employment(): void
+    {
+        $this->from(route('dean.departments', ['department_id' => $this->departmentId]))
+            ->post(route('dean.departments.faculty.store', $this->departmentId), [
+                '_faculty_form' => 'add',
+                'usr_first_name' => 'Jane',
+                'usr_last_name' => 'Doe',
+                'usr_email' => 'jane.doe@example.com',
+                'password' => 'Temp!Pass123',
+            ])
+            ->assertSessionHasErrors(['password', 'usr_rank_title'])
+            ->assertSessionDoesntHaveErrors(['role_phone_number', 'employment_type']);
+    }
 }
