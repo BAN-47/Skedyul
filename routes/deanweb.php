@@ -49,9 +49,12 @@ Route::middleware(['auth', 'role:dean', 'audit.activity'])
         Route::put('/departments/{id}/faculty/{faculty}', [DeanDepartmentController::class, 'updateFaculty'])
             ->name('departments.faculty.update');
 
-        // Read-only course catalog for Dean review.
         Route::get('/courses', [DeanCourseController::class, 'index'])
             ->name('courses');
+        Route::put('/courses/{course}', [DeanCourseController::class, 'update'])
+            ->name('courses.update');
+        Route::delete('/courses/{course}', [DeanCourseController::class, 'destroy'])
+            ->name('courses.destroy');
 
         Route::get('/sections', [SectionController::class, 'deanIndex'])
             ->name('sections');

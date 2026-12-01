@@ -22,44 +22,18 @@ class ChairSubjectController extends Controller
     public function index()
     {
         $deptChair = Dept_Chair::where('dc_usr_id', Auth::id())->first();
+        abort_unless($deptChair, 403, 'Your chair account is not assigned to a department.');
 
-        // Scope to the logged-in chair's program (e.g. BSIS)
-        $collegeId = $deptChair?->dc_college_id;
-        $programId = $deptChair?->dc_dept_id ?? $deptChair?->dc_prog_id;
+        $collegeId = $deptChair->dc_college_id;
+        $programId = $deptChair->dc_dept_id ?? $deptChair->dc_prog_id;
+        abort_unless($collegeId && $programId, 403, 'Your chair account is not assigned to a department.');
 
-        $program = $programId ? Departments::find($programId) : null;
-        $programName = $program?->dept_name ?? $program?->prog_name ?? 'Department';
-
-        // Collect every department id that represents this program.
-        // Seed may have attached courses to a matching dept row that differs
-        // from the chair's dc_dept_id (e.g. code/name match, different uuid).
-        $programDeptIds = collect([$programId])->filter();
-
-        if ($program) {
-            $related = Departments::query()
-                ->where(function ($q) use ($program, $collegeId) {
-                    $q->where('dept_id', $program->dept_id);
-
-                    if (! empty($program->dept_code)) {
-                        $q->orWhereRaw('upper(coalesce(dept_code, \'\')) = ?', [strtoupper($program->dept_code)]);
-                    }
-
-                    if (! empty($program->dept_name)) {
-                        $q->orWhere('dept_name', $program->dept_name);
-                        // BSIS / Information Systems name variants
-                        if (
-                            stripos($program->dept_name, 'Information Systems') !== false
-                            || stripos($program->dept_name, 'BSIS') !== false
-                        ) {
-                            $q->orWhere('dept_name', 'ilike', '%Information Systems%')
-                                ->orWhereRaw('upper(coalesce(dept_code, \'\')) = ?', ['BSIS']);
-                        }
-                    }
-                })
-                ->pluck('dept_id');
-
-            $programDeptIds = $programDeptIds->merge($related)->unique()->values();
-        }
+        $program = Departments::query()
+            ->where('dept_id', $programId)
+            ->where('dept_college_id', $collegeId)
+            ->firstOrFail();
+        $programName = $program->dept_name ?? $program->prog_name ?? 'Department';
+        $programDeptIds = $this->programDepartmentIds($deptChair);
 
         // Prefer program-scoped courses. Do NOT also require course_college_id
         // to match — seeded rows use the program's college, which can differ
@@ -71,11 +45,6 @@ class ChairSubjectController extends Controller
             })
             ->when($programDeptIds->isNotEmpty(), function ($q) use ($programDeptIds) {
                 $q->whereIn('course_dept_id', $programDeptIds->all());
-            }, function ($q) use ($collegeId) {
-                // Fallback: college only if no program ids resolved
-                if ($collegeId) {
-                    $q->where('course_college_id', $collegeId);
-                }
             })
             ->orderBy('course_code')
             ->get();
@@ -92,17 +61,19 @@ class ChairSubjectController extends Controller
             ->groupBy('sl_course_id');
 
         $subjects = $subjects->map(function ($subject) use ($assignedLoads) {
-            $load = $assignedLoads->get($subject->course_id)?->first();
+            $loads = $assignedLoads->get($subject->course_id, collect());
+            $load = $loads->first();
 
             $subject->assignedFaculty = $load && $load->faculty
                 ? ($load->faculty->user->usr_name ?? $load->faculty->full_name ?? 'Assigned')
                 : null;
+            $subject->hasActiveAssignments = $loads->isNotEmpty();
 
             return $subject;
         });
 
         $departments = College::orderBy('college_name')->get();
-        $programs = Departments::orderBy('dept_name')->get();
+        $programs = Departments::where('dept_college_id', $collegeId)->orderBy('dept_name')->get();
 
         // Sections for this program (same dept-id set used for subjects)
         $section = Section::query()
@@ -189,6 +160,8 @@ class ChairSubjectController extends Controller
                 'units'      => (float) ($s->subj_units ?? ((float) $s->subj_lecture_hours + (float) $s->subj_lab_hours)),
                 'faculty'    => $s->assignedFaculty,
                 'dept_id'    => $s->subj_dept_id,
+                'program_id' => $s->course_dept_id,
+                'has_assignments' => $s->hasActiveAssignments,
                 'year_level' => $year !== null && $year !== '' ? (int) $year : null,
                 'semester'   => $sem !== null && $sem !== '' ? (int) $sem : null,
             ];
@@ -249,36 +222,79 @@ class ChairSubjectController extends Controller
             ->with('success', 'Subject added successfully.');
     }
 
-    public function update(Request $request, string $id)
+    public function update(Request $request, string $id, CourseDeletionService $courseDeletion)
     {
-        $subject = Course::findOrFail($id);
+        $deptChair = Dept_Chair::where('dc_usr_id', Auth::id())->firstOrFail();
+        $collegeId = $deptChair->dc_college_id;
+        $programDeptIds = $this->programDepartmentIds($deptChair);
+        abort_unless($collegeId && $programDeptIds->isNotEmpty(), 403, 'Your chair account is not assigned to a department.');
+
+        $subject = Course::query()
+            ->whereIn('course_dept_id', $programDeptIds->all())
+            ->findOrFail($id);
 
         $validated = $request->validate([
-            'subj_dept_id' => 'required|exists:college,college_id',
-            'subj_code' => [
+            'program_id' => [
+                'required',
+                Rule::exists('department', 'dept_id')->where('dept_college_id', $collegeId),
+            ],
+            'course_code' => [
                 'required',
                 'string',
+                'max:50',
                 Rule::unique('course', 'course_code')->ignore($subject->course_id, 'course_id'),
             ],
-            'subj_name' => 'required|string',
-            'subj_units' => 'required|numeric|min:0',
-            'subj_lecture_hours' => 'required|numeric|min:0',
-            'subj_lab_hours' => 'required|numeric|min:0',
+            'course_name' => ['required', 'string', 'max:255'],
+            'course_units' => ['required', 'numeric', 'min:0'],
+            'lecture_units' => ['required', 'numeric', 'min:0', 'max:12'],
+            'lab_units' => ['required', 'numeric', 'min:0', 'max:4'],
+            'year_level' => ['nullable', 'integer', 'min:1', 'max:4'],
+            'semester' => ['nullable', 'integer', 'in:1,2'],
         ]);
 
+        $program = Departments::query()
+            ->where('dept_id', $validated['program_id'])
+            ->where('dept_college_id', $collegeId)
+            ->firstOrFail();
+
+        if ((string) $subject->course_dept_id !== (string) $program->dept_id
+            && $courseDeletion->hasCurrentAssignments($subject)) {
+            return back()->withInput()->with(
+                'error',
+                'Move this course only after removing its study loads, schedules, and section assignments.'
+            );
+        }
+
         try {
-            $subject->update($validated);
+            $subject->update([
+                'course_college_id' => $program->dept_college_id,
+                'course_dept_id' => $program->dept_id,
+                'course_code' => $validated['course_code'],
+                'course_name' => $validated['course_name'],
+                'course_units' => $validated['course_units'],
+                'course_lecture_hours' => $validated['lecture_units'],
+                'course_lab_hours' => $validated['lab_units'] * 3,
+                'course_year_level' => $validated['year_level'] ?? null,
+                'course_semester' => $validated['semester'] ?? null,
+            ]);
         } catch (\Throwable $e) {
-            return $this->redirectWithDbError($e, 'Unable to update the subject right now. Please try again.');
+            return $this->redirectWithDbError($e, 'Unable to update the course right now. Please try again.');
         }
 
         return redirect()->route('chair.subjects')
-            ->with('success', 'Subject updated successfully.');
+            ->with('success', 'Course updated successfully.');
     }
 
     public function destroy(string $id, CourseDeletionService $courseDeletion)
     {
-        $subject = Course::findOrFail($id);
+        $deptChair = Dept_Chair::where('dc_usr_id', Auth::id())->firstOrFail();
+        $collegeId = $deptChair->dc_college_id;
+        $programDeptIds = $this->programDepartmentIds($deptChair);
+        abort_unless($collegeId && $programDeptIds->isNotEmpty(), 403, 'Your chair account is not assigned to a department.');
+
+        $subject = Course::query()
+            ->whereIn('course_dept_id', $programDeptIds->all())
+            ->findOrFail($id);
 
         try {
             if (!$courseDeletion->deleteIfUnused($subject)) {
@@ -290,5 +306,45 @@ class ChairSubjectController extends Controller
 
         return redirect()->route('chair.subjects')
             ->with('success', 'Course permanently deleted.');
+    }
+
+    private function programDepartmentIds(Dept_Chair $deptChair)
+    {
+        $programId = $deptChair->dc_dept_id ?? $deptChair->dc_prog_id;
+        $collegeId = $deptChair->dc_college_id;
+        $program = Departments::query()
+            ->where('dept_id', $programId)
+            ->where('dept_college_id', $collegeId)
+            ->first();
+
+        if (!$program) {
+            return collect();
+        }
+
+        $programDeptIds = collect([$programId])->filter();
+        $related = Departments::query()
+            ->where('dept_college_id', $collegeId)
+            ->where(function ($query) use ($program) {
+                $query->where('dept_id', $program->dept_id);
+
+                if (!empty($program->dept_code)) {
+                    $query->orWhereRaw('upper(coalesce(dept_code, \'\')) = ?', [strtoupper($program->dept_code)]);
+                }
+
+                if (!empty($program->dept_name)) {
+                    $query->orWhere('dept_name', $program->dept_name);
+
+                    if (
+                        stripos($program->dept_name, 'Information Systems') !== false
+                        || stripos($program->dept_name, 'BSIS') !== false
+                    ) {
+                        $query->orWhere('dept_name', 'ilike', '%Information Systems%')
+                            ->orWhereRaw('upper(coalesce(dept_code, \'\')) = ?', ['BSIS']);
+                    }
+                }
+            })
+            ->pluck('dept_id');
+
+        return $programDeptIds->merge($related)->unique()->values();
     }
 }

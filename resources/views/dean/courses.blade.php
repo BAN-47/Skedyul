@@ -15,7 +15,7 @@
         <main class="flex min-w-0 flex-1 flex-col overflow-hidden">
             <header class="topbar">
                 <div class="topbar-title">Course Offerings</div>
-                <span class="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">Dean · View only</span>
+                <span class="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">Dean · Course management</span>
             </header>
 
             <div class="flex-1 overflow-y-auto p-6 lg:p-8">
@@ -23,8 +23,18 @@
                     <div class="mb-5">
                         <p class="mb-1 text-sm font-semibold uppercase tracking-wide text-blue-600">Academic catalog</p>
                         <h1 class="text-2xl font-extrabold tracking-tight">Courses</h1>
-                        <p class="mt-1 text-sm text-slate-500">View course offerings for your college. This page is read only.</p>
+                        <p class="mt-1 text-sm text-slate-500">Edit or remove course offerings for your college. Courses with active assignments cannot be moved or deleted.</p>
                     </div>
+
+                    @if (session('success'))
+                        <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{{ session('success') }}</div>
+                    @endif
+                    @if (session('error'))
+                        <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ session('error') }}</div>
+                    @endif
+                    @if ($errors->any())
+                        <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ $errors->first() }}</div>
+                    @endif
 
                     @if (!$collegeId)
                         <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -93,6 +103,7 @@
                                                 <th class="px-4 py-3 text-center">Lab units</th>
                                                 <th class="px-4 py-3 text-center">Total (lec + lab)</th>
                                                 <th class="px-5 py-3">Program</th>
+                                                <th class="px-5 py-3 text-right">Actions</th>
                                             </tr>
                                         </thead>
                                         <tbody class="divide-y divide-slate-100 text-slate-700">
@@ -111,8 +122,49 @@
                                                     <td class="px-4 py-3 text-center">{{ $labUnits }}</td>
                                                     <td class="px-4 py-3 text-center font-medium">{{ $totalUnits }}</td>
                                                     <td class="whitespace-nowrap px-5 py-3">{{ $course->program?->dept_name ?? '—' }}</td>
+                                                    <td class="whitespace-nowrap px-5 py-3 text-right">
+                                                        <div class="flex justify-end gap-2">
+                                                            <button type="button"
+                                                                title="Edit course" aria-label="Edit course"
+                                                                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-blue-200 text-base hover:bg-blue-50"
+                                                                data-id="{{ $course->course_id }}"
+                                                                data-program="{{ $course->course_dept_id }}"
+                                                                data-code="{{ $course->course_code }}"
+                                                                data-name="{{ $course->course_name }}"
+                                                                data-units="{{ $course->course_units }}"
+                                                                data-lecture="{{ $lectureUnits }}"
+                                                                data-lab="{{ $labUnits }}"
+                                                                data-year="{{ $course->course_year_level }}"
+                                                                data-semester="{{ $course->course_semester }}"
+                                                                onclick="openDeanCourseEditor(this)">✏️</button>
+                                                            <form method="POST" action="{{ route('dean.courses.destroy', $course->course_id) }}"
+                                                                onsubmit="return confirm('Permanently delete this course? This cannot be undone.')">
+                                                                @csrf
+                                                                @method('DELETE')
+                                                                <input type="hidden" name="filter_program_id" value="{{ $selectedProgramId }}">
+                                                                <input type="hidden" name="filter_year_level" value="{{ $selectedYearLevel }}">
+                                                                <input type="hidden" name="filter_semester" value="{{ $selectedSemester }}">
+                                                                <button type="submit" title="Delete course" aria-label="Delete course"
+                                                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 text-base hover:bg-rose-50">🗑️</button>
+                                                            </form>
+                                                        </div>
+                                                    </td>
                                                 </tr>
                                             @endforeach
+                                            @php
+                                                $courseUnitsTotal = $courses->sum(fn ($course) => (float) ($course->course_units ?? 0));
+                                                $lectureUnitsTotal = $courses->sum(fn ($course) => (float) ($course->course_lecture_hours ?? 0));
+                                                $labUnitsTotal = $courses->sum(fn ($course) => (float) ($course->course_lab_hours ?? 0) / 3);
+                                            @endphp
+                                            <tr class="bg-slate-50/80">
+                                                <td colspan="2" class="px-5 py-2.5 text-[12px] font-bold text-slate-600">Total</td>
+                                                <td class="px-4 py-2.5 text-center text-[12px] font-bold text-slate-700">{{ $courseUnitsTotal }}</td>
+                                                <td class="px-4 py-2.5 text-center text-[12px] font-bold text-slate-700">{{ $lectureUnitsTotal }}</td>
+                                                <td class="px-4 py-2.5 text-center text-[12px] font-bold text-slate-700">{{ $labUnitsTotal }}</td>
+                                                <td class="px-4 py-2.5 text-center text-[12px] font-bold text-slate-700">{{ $lectureUnitsTotal + $labUnitsTotal }}</td>
+                                                <td></td>
+                                                <td></td>
+                                            </tr>
                                         </tbody>
                                     </table>
                                 </div>
@@ -123,6 +175,114 @@
             </div>
         </main>
     </div>
+
+    <div id="dean-course-edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4"
+        role="dialog" aria-modal="true" aria-labelledby="dean-course-edit-title"
+        onclick="if(event.target===this)closeDeanCourseEditor()">
+        <form id="dean-course-edit-form" method="POST" class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
+            onsubmit="event.stopPropagation()">
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="_course_form" value="edit">
+            <input type="hidden" id="dean-course-id" name="_course_id">
+            <input type="hidden" name="filter_program_id" value="{{ $selectedProgramId }}">
+            <input type="hidden" name="filter_year_level" value="{{ $selectedYearLevel }}">
+            <input type="hidden" name="filter_semester" value="{{ $selectedSemester }}">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 id="dean-course-edit-title" class="text-lg font-bold">Edit course</h2>
+                    <p class="mt-1 text-sm text-slate-500">Program transfers are limited to departments in your college.</p>
+                </div>
+                <button type="button" class="btn btn-secondary" onclick="closeDeanCourseEditor()">Close</button>
+            </div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <label class="text-sm font-medium">Course code
+                    <input id="dean-course-code" name="course_code" maxlength="50" required class="field-input mt-1">
+                </label>
+                <label class="text-sm font-medium">Course title
+                    <input id="dean-course-name" name="course_name" maxlength="255" required class="field-input mt-1">
+                </label>
+                <label class="text-sm font-medium">Program
+                    <select id="dean-course-program" name="program_id" required class="field-input mt-1">
+                        @foreach ($programs as $program)
+                            <option value="{{ $program->dept_id }}">{{ $program->dept_name }}{{ $program->dept_code ? ' (' . $program->dept_code . ')' : '' }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="text-sm font-medium">Course units
+                    <input id="dean-course-units" name="course_units" type="number" min="0" step="0.5" required class="field-input mt-1">
+                </label>
+                <label class="text-sm font-medium">Lecture units
+                    <input id="dean-course-lecture" name="lecture_units" type="number" min="0" max="12" step="0.5" required class="field-input mt-1">
+                </label>
+                <label class="text-sm font-medium">Lab units
+                    <input id="dean-course-lab" name="lab_units" type="number" min="0" max="4" step="0.5" required class="field-input mt-1">
+                </label>
+                <label class="text-sm font-medium">Year level
+                    <select id="dean-course-year" name="year_level" class="field-input mt-1">
+                        <option value="">Select year</option>
+                        @foreach ($yearLevels as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="text-sm font-medium">Semester
+                    <select id="dean-course-semester" name="semester" class="field-input mt-1">
+                        <option value="">Select semester</option>
+                        @foreach ($semesters as $value => $label)
+                            <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            </div>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" onclick="closeDeanCourseEditor()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save changes</button>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        const deanCourseUpdateUrl = @json(route('dean.courses.update', ['course' => '__COURSE__']));
+
+        function openDeanCourseEditor(button) {
+            const form = document.getElementById('dean-course-edit-form');
+            form.action = deanCourseUpdateUrl.replace('__COURSE__', encodeURIComponent(button.dataset.id));
+            document.getElementById('dean-course-id').value = button.dataset.id;
+            document.getElementById('dean-course-program').value = button.dataset.program;
+            document.getElementById('dean-course-code').value = button.dataset.code;
+            document.getElementById('dean-course-name').value = button.dataset.name;
+            document.getElementById('dean-course-units').value = button.dataset.units;
+            document.getElementById('dean-course-lecture').value = button.dataset.lecture;
+            document.getElementById('dean-course-lab').value = button.dataset.lab;
+            document.getElementById('dean-course-year').value = button.dataset.year;
+            document.getElementById('dean-course-semester').value = button.dataset.semester;
+            const modal = document.getElementById('dean-course-edit-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDeanCourseEditor() {
+            const modal = document.getElementById('dean-course-edit-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        @if ($errors->any() && old('_course_form') === 'edit')
+            document.getElementById('dean-course-edit-form').action = deanCourseUpdateUrl.replace('__COURSE__', encodeURIComponent(@json(old('_course_id'))));
+            document.getElementById('dean-course-id').value = @json(old('_course_id'));
+            document.getElementById('dean-course-program').value = @json(old('program_id'));
+            document.getElementById('dean-course-code').value = @json(old('course_code'));
+            document.getElementById('dean-course-name').value = @json(old('course_name'));
+            document.getElementById('dean-course-units').value = @json(old('course_units'));
+            document.getElementById('dean-course-lecture').value = @json(old('lecture_units'));
+            document.getElementById('dean-course-lab').value = @json(old('lab_units'));
+            document.getElementById('dean-course-year').value = @json(old('year_level'));
+            document.getElementById('dean-course-semester').value = @json(old('semester'));
+            document.getElementById('dean-course-edit-modal').classList.remove('hidden');
+            document.getElementById('dean-course-edit-modal').classList.add('flex');
+        @endif
+    </script>
 </body>
 </html>
 
