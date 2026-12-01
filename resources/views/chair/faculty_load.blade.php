@@ -375,47 +375,47 @@
                         onclick="closeFacultyModal('faculty-add-modal')">Close</button>
                 </div>
                 <div class="mt-5 grid gap-3 sm:grid-cols-2">
-                    <label class="text-sm font-medium text-slate-700">First Name
+                    <label class="text-sm font-medium text-slate-700">First Name<span class="text-red-500" aria-hidden="true">*</span>
                         <input name="first_name" required maxlength="150" class="field-input mt-1 w-full">
                     </label>
                     <label class="text-sm font-medium text-slate-700">Middle Name
                         <input name="middle_name" maxlength="150" class="field-input mt-1 w-full">
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Last Name
+                    <label class="text-sm font-medium text-slate-700">Last Name<span class="text-red-500" aria-hidden="true">*</span>
                         <input name="last_name" required maxlength="150" class="field-input mt-1 w-full">
                     </label>
                     <label class="text-sm font-medium text-slate-700">Suffix
                         <input name="suffix" maxlength="20" placeholder="Jr., Sr., III"
                             class="field-input mt-1 w-full">
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Email
+                    <label class="text-sm font-medium text-slate-700">Email<span class="text-red-500" aria-hidden="true">*</span>
                         <input name="email" type="email" required maxlength="255"
                             class="field-input mt-1 w-full">
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Temporary Password
+                    <label class="text-sm font-medium text-slate-700">Temporary Password<span class="text-red-500" aria-hidden="true">*</span>
                         <div class="mt-1 flex gap-2">
                             <input id="add-password" name="password" type="password" required minlength="8"
-                                autocomplete="new-password" class="field-input min-w-0 flex-1">
+                                autocomplete="new-password" class="field-input min-w-0 flex-1 required">
                             <button type="button" class="btn btn-secondary shrink-0"
                                 onclick="toggleFacultyPassword('add-password', this)">Show</button>
                         </div>
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Confirm Password
+                    <label class="text-sm font-medium text-slate-700">Confirm Password<span class="text-red-500" aria-hidden="true">*</span>
                         <input name="password_confirmation" type="password" required minlength="8"
                             autocomplete="new-password" class="field-input mt-1 w-full">
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Employee ID
-                        <input name="employee_id" maxlength="255" class="field-input mt-1 w-full">
+                    <label class="text-sm font-medium text-slate-700">Employee ID<span class="text-red-500" aria-hidden="true">*</span>
+                        <input name="employee_id" maxlength="255" class="field-input mt-1 w-full required">
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Rank / Title
-                        <select name="rank" class="field-input mt-1 w-full">
+                    <label class="text-sm font-medium text-slate-700">Rank / Title<span class="text-red-500" aria-hidden="true">*</span>
+                        <select name="rank" class="field-input mt-1 w-full required">
                             <option value="">Select rank</option>
                             @foreach (['Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
                             <option value="{{ $rank }}">{{ $rank }}</option>
                             @endforeach
                         </select>
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Employment
+                    <label class="text-sm font-medium text-slate-700">Employment<span class="text-red-500" aria-hidden="true">*</span>
                         <select name="employment_type" required class="field-input mt-1 w-full">
                             <option value="full_time">Full-time</option>
                             <option value="part_time">Part-time</option>
@@ -430,7 +430,7 @@
                         </select>
                     </label>
                     <div class="sm:col-span-2">
-                        <label class="text-sm font-medium text-slate-700" for="add-phone-local">Phone number</label>
+                        <label class="text-sm font-medium text-slate-700" for="add-phone-local">Phone Number<span class="text-red-500" aria-hidden="true">*</span></label>
                         <div class="mt-1 flex gap-2">
                             <select id="add-phone-code" class="field-input w-32 shrink-0"
                                 aria-label="Phone country code">
@@ -480,7 +480,7 @@
                         onclick="closeFacultyModal('faculty-edit-modal')">Close</button>
                 </div>
                 <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <label class="text-sm font-medium text-slate-700">First Name
+                    <label class="text-sm font-medium text-slate-700">First Name<span class="text-red-500" aria-hidden="true">*</span>
                         <input id="edit-first-name" name="first_name" required maxlength="150"
                             class="field-input mt-1 w-full">
                     </label>
@@ -488,31 +488,31 @@
                         <input id="edit-middle-name" name="middle_name" maxlength="150"
                             class="field-input mt-1 w-full">
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Last Name
+                    <label class="text-sm font-medium text-slate-700">Last Name<span class="text-red-500" aria-hidden="true">*</span>
                         <input id="edit-last-name" name="last_name" required maxlength="150"
                             class="field-input mt-1 w-full">
                     </label>
                     <label class="text-sm font-medium text-slate-700">Suffix
                         <input id="edit-suffix" name="suffix" maxlength="20" class="field-input mt-1 w-full">
                     </label>
-                    <label class="text-sm font-medium text-slate-700 sm:col-span-2">Email
+                    <label class="text-sm font-medium text-slate-700 sm:col-span-2">Email<span class="text-red-500" aria-hidden="true">*</span>
                         <input id="edit-email" type="email" name="email" required maxlength="255"
                             class="field-input mt-1 w-full">
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Employee ID
+                    <label class="text-sm font-medium text-slate-700">Employee ID<span class="text-red-500" aria-hidden="true">*</span>
                         <input id="edit-employee-id" name="employee_id" maxlength="255"
-                            class="field-input mt-1 w-full">
+                            class="field-input mt-1 w-full required">
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Rank / Title
-                        <select id="edit-rank" name="rank" class="field-input mt-1 w-full">
+                    <label class="text-sm font-medium text-slate-700">Rank / Title<span class="text-red-500" aria-hidden="true">*</span>
+                        <select id="edit-rank" name="rank" class="field-input mt-1 w-full required">
                             <option value="">Select rank</option>
                             @foreach (['Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
                             <option value="{{ $rank }}">{{ $rank }}</option>
                             @endforeach
                         </select>
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Employment
-                        <select id="edit-employment" name="employment_type" required class="field-input mt-1 w-full">
+                    <label class="text-sm font-medium text-slate-700">Employment<span class="text-red-500" aria-hidden="true">*</span>
+                        <select id="edit-employment" name="employment_type" required class="field-input mt-1 w-full required">
                             <option value="full_time">Full-time</option>
                             <option value="part_time">Part-time</option>
                         </select>
@@ -540,7 +540,7 @@
                             class="field-input mt-1 w-full bg-slate-50 text-slate-500">
                     </label>
                     <div class="sm:col-span-2 lg:col-span-3">
-                        <label class="text-sm font-medium text-slate-700" for="edit-phone-local">Phone Number</label>
+                        <label class="text-sm font-medium text-slate-700" for="edit-phone-local">Phone Number<span class="text-red-500" aria-hidden="true">*</span></label>
                         <div class="mt-1 flex gap-2">
                             <select id="edit-phone-code" class="field-input w-32 shrink-0"
                                 aria-label="Phone country code">
@@ -554,7 +554,7 @@
                                 <option value="+62">ID +62</option>
                             </select>
                             <input id="edit-phone-local" type="tel" inputmode="numeric" maxlength="10" required
-                                oninput="sanitizeFacultyPhone(this)" class="field-input min-w-0 flex-1">
+                                oninput="sanitizeFacultyPhone(this)" class="field-input min-w-0 flex-1 required">
                             <input id="edit-phone-full" name="phone_number" type="hidden">
                         </div>
                         <p class="mt-1 text-xs text-slate-400">Country code replaces the leading 0. Enter digits only.
