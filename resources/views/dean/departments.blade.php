@@ -5,7 +5,7 @@
     @include('partials.favicon')
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SKEDYUL — Dean Dashboard</title>
+    <title>SKEDYUL — Departments &amp; Faculty Management</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
@@ -16,7 +16,7 @@
         <!-- Main -->
         <div class="main">
 
-            @include('partials.dean_header', ['title' => 'Dean Departments'])
+            @include('partials.dean_header', ['title' => 'Departments & Faculty Management'])
 
             <!-- DEPARTMENTS PAGE (now: straight to Programs, no department step) -->
             <div id="page-departments" class="page active">
@@ -59,61 +59,63 @@
                     }
                 @endphp
                 @if (session('success'))
-                    <div role="status" class="mx-5 mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+                    <div role="status" class="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
                         {{ session('success') }}</div>
                 @endif
                 @if (session('error'))
-                    <div role="alert" class="mx-5 mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+                    <div role="alert" class="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
                         {{ session('error') }}</div>
                 @endif
                 @if ($errors->any())
-                    <div role="alert" class="mx-5 mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+                    <div role="alert" class="mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
                         {{ $errors->first() }}</div>
                 @endif
                 <div id="selected-program-tools" class="hidden">
                     @if ($selectedDepartment)
-                        <div class="mx-5 mt-5">
-                            <h2 class="text-lg font-bold">{{ $selectedDepartment->dept_code }} ·
+                        <div class="mt-5">
+                            <h2 class="text-2xl font-bold">{{ $selectedDepartment->dept_code }} ·
                                 {{ $selectedDepartment->dept_name }}</h2>
-                            <p class="mt-1 text-sm text-slate-500">Faculty and Department Chairperson Roster ·
+                            <p class="mt-1 text-base text-slate-500">Faculty and Department Chairperson Roster ·
                                 {{ $assignedCollege?->college_name }}</p>
                         </div>
-                        <div class="mx-5 mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                            <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Sections</p>
-                                <p class="mt-2 text-2xl font-bold text-slate-900">{{ $sectionCount }}</p>
-                                <p class="mt-1 text-xs text-slate-500">In this department, across academic years</p>
+                        <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <article class="stat-card shadow-sm">
+                                <div class="stat-card-bar bg-blue-600"></div>
+                                <div class="stat-icon">🗂️</div>
+                                <p class="stat-label">Sections</p>
+                                <p class="stat-value">{{ $sectionCount }}</p>
+                                <p class="stat-sub">In this department, across academic years</p>
                             </article>
-                            <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Assigned faculty
-                                </p>
-                                <p class="mt-2 text-2xl font-bold text-slate-900">{{ $facultyTotal }}</p>
-                                <p class="mt-1 text-xs text-slate-500">Faculty rostered in this department</p>
+                            <article class="stat-card shadow-sm">
+                                <div class="stat-card-bar bg-green-600"></div>
+                                <div class="stat-icon">👥</div>
+                                <p class="stat-label">Assigned Faculty</p>
+                                <p class="stat-value">{{ $facultyTotal }}</p>
+                                <p class="stat-sub">Faculty rostered in this department</p>
                             </article>
-                            <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Pending dean
-                                    review</p>
-                                <p class="mt-2 text-2xl font-bold text-amber-600">{{ $pendingReviewCount }}</p>
-                                <p class="mt-1 text-xs text-slate-500">PBS/PBT schedules awaiting your review this
-                                    semester</p>
+                            <article class="stat-card shadow-sm">
+                                <div class="stat-card-bar bg-amber-500"></div>
+                                <div class="stat-icon">⏳</div>
+                                <p class="stat-label">Pending Dean Review</p>
+                                <p class="stat-value text-amber-600">{{ $pendingReviewCount }}</p>
+                                <p class="stat-sub">PBS/PBT schedules awaiting your review this semester</p>
                             </article>
-                            <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Faculty workload
-                                    alerts</p>
-                                <p
-                                    class="mt-2 text-2xl font-bold {{ $workloadAttentionCount ? 'text-rose-600' : 'text-emerald-700' }}">
+                            <article class="stat-card shadow-sm">
+                                <div class="stat-card-bar bg-cyan-600"></div>
+                                <div class="stat-icon">⚠️</div>
+                                <p class="stat-label">Faculty Workload Alerts</p>
+                                <p class="stat-value {{ $workloadAttentionCount ? 'text-rose-600' : 'text-emerald-700' }}">
                                     {{ $workloadAttentionCount }}</p>
-                                <p class="mt-1 text-xs text-slate-500">Faculty near their limit or over the workload cap
-                                </p>
+                                <p class="stat-sub">Faculty near their limit or over the workload cap</p>
                             </article>
                         </div>
-                        <section class="mx-5 mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                            <div class="mt-5 grid gap-4">
+                        <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                            <div class="grid gap-5">
                                 <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                                     <div class="flex flex-wrap items-center justify-between gap-3">
                                         <div>
-                                            <h3 class="font-bold">Current Department Chairperson</h3>
-                                            <p class="mt-1 text-sm text-slate-600">
+                                            <h3 class="text-xl font-bold">Current Department Chairperson</h3>
+                                            <p class="mt-1 text-base text-slate-600">
                                                 {{ $currentChair?->user?->usr_name ?? 'No department chairperson is assigned' }}
                                             </p>
                                         </div>
@@ -140,50 +142,78 @@
 
                             <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
                                 <div class="min-w-0 flex-1">
-                                    <h3 class="font-bold">Faculty Members</h3>
-                                    <p class="text-sm text-slate-500">{{ $facultyTotal }} faculty assigned to this
+                                    <h3 class="text-xl font-bold">Faculty Members</h3>
+                                    <p class="text-base text-slate-500">{{ $facultyTotal }} faculty assigned to this
                                         department’s sections</p>
-                                    <input id="faculty-roster-search" type="search"
-                                        class="field-input mt-3 w-full max-w-sm" placeholder="Search faculty member.."
-                                        aria-label="Search faculty member">
                                 </div>
                                 <div class="flex flex-wrap gap-2"><button type="button"
-                                        class="topbar-btn btn-secondary"
+                                        class="topbar-btn btn-secondary px-5 py-2.5 text-sm"
                                         onclick="showUtilityModal('replace-faculty-modal')">Assign / Designate Faculty
-                                        Member</button><button type="button" class="topbar-btn btn-primary"
+                                        Member</button><button type="button"
+                                        class="topbar-btn btn-primary px-5 py-2.5 text-sm"
                                         onclick="showUtilityModal('add-faculty-modal')">Add User Account</button></div>
                             </div>
-                            <div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3"
+                            <div class="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-4"
                                 aria-label="Filter faculty roster">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="text-xs font-semibold text-slate-600">Employment:</span>
-                                    <a href="{{ route('dean.departments', ['department_id' => $selectedDepartment->dept_id, 'account_status' => $filters['account_status'] ?? null]) }}"
-                                        @if (($filters['employment_type'] ?? '') === '') aria-current="true" @endif
-                                        class="inline-flex rounded-full border px-3 py-1.5 text-xs font-semibold transition {{ ($filters['employment_type'] ?? '') === '' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-700' }}">All</a>
-                                    <a href="{{ route('dean.departments', ['department_id' => $selectedDepartment->dept_id, 'employment_type' => 'full_time', 'account_status' => $filters['account_status'] ?? null]) }}"
-                                        @if (($filters['employment_type'] ?? '') === 'full_time') aria-current="true" @endif
-                                        class="inline-flex rounded-full border px-3 py-1.5 text-xs font-semibold transition {{ ($filters['employment_type'] ?? '') === 'full_time' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-700' }}">Full-time</a>
-                                    <a href="{{ route('dean.departments', ['department_id' => $selectedDepartment->dept_id, 'employment_type' => 'part_time', 'account_status' => $filters['account_status'] ?? null]) }}"
-                                        @if (($filters['employment_type'] ?? '') === 'part_time') aria-current="true" @endif
-                                        class="inline-flex rounded-full border px-3 py-1.5 text-xs font-semibold transition {{ ($filters['employment_type'] ?? '') === 'part_time' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-700' }}">Part-time</a>
-                                </div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="text-xs font-semibold text-slate-600">Account:</span>
+                                <input id="faculty-roster-search" type="search"
+                                    class="field-input min-w-[220px] flex-1" placeholder="Search name, email, ID, rank, or department"
+                                    aria-label="Search faculty">
+                                <div class="flex gap-1" role="group" aria-label="Filter faculty by account status">
                                     <a href="{{ route('dean.departments', ['department_id' => $selectedDepartment->dept_id, 'employment_type' => $filters['employment_type'] ?? null]) }}"
                                         @if (($filters['account_status'] ?? '') === '') aria-current="true" @endif
-                                        class="inline-flex rounded-full border px-3 py-1.5 text-xs font-semibold transition {{ ($filters['account_status'] ?? '') === '' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-700' }}">All</a>
+                                        class="rounded-lg border px-3 py-2 text-sm font-semibold {{ ($filters['account_status'] ?? '') === '' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600' }}">All</a>
                                     <a href="{{ route('dean.departments', ['department_id' => $selectedDepartment->dept_id, 'employment_type' => $filters['employment_type'] ?? null, 'account_status' => 'active']) }}"
                                         @if (($filters['account_status'] ?? '') === 'active') aria-current="true" @endif
-                                        class="inline-flex rounded-full border px-3 py-1.5 text-xs font-semibold transition {{ ($filters['account_status'] ?? '') === 'active' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-700' }}">Active</a>
+                                        class="rounded-lg border px-3 py-2 text-sm font-semibold {{ ($filters['account_status'] ?? '') === 'active' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600' }}">Active</a>
                                     <a href="{{ route('dean.departments', ['department_id' => $selectedDepartment->dept_id, 'employment_type' => $filters['employment_type'] ?? null, 'account_status' => 'inactive']) }}"
                                         @if (($filters['account_status'] ?? '') === 'inactive') aria-current="true" @endif
-                                        class="inline-flex rounded-full border px-3 py-1.5 text-xs font-semibold transition {{ ($filters['account_status'] ?? '') === 'inactive' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:text-blue-700' }}">Inactive</a>
+                                        class="rounded-lg border px-3 py-2 text-sm font-semibold {{ ($filters['account_status'] ?? '') === 'inactive' ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-600' }}">Inactive</a>
                                 </div>
-                                <a class="text-xs font-semibold text-blue-700 hover:text-blue-900"
-                                    href="{{ route('dean.departments', ['department_id' => $selectedDepartment->dept_id]) }}">Clear</a>
+                                <form method="GET" action="{{ route('dean.departments') }}">
+                                    <input type="hidden" name="department_id" value="{{ $selectedDepartment->dept_id }}">
+                                    @if ($filters['account_status'] ?? null)
+                                        <input type="hidden" name="account_status" value="{{ $filters['account_status'] }}">
+                                    @endif
+                                    <select name="employment_type" class="field-input w-full sm:w-auto"
+                                        aria-label="Filter by employment" onchange="this.form.submit()">
+                                        <option value="" @selected(($filters['employment_type'] ?? '') === '')>All employment types</option>
+                                        <option value="full_time" @selected(($filters['employment_type'] ?? '') === 'full_time')>Full-time</option>
+                                        <option value="part_time" @selected(($filters['employment_type'] ?? '') === 'part_time')>Part-time</option>
+                                    </select>
+                                </form>
+                                <select id="faculty-roster-designation" class="field-input w-full sm:w-auto"
+                                    aria-label="Filter by designation">
+                                    <option value="all">All designations</option>
+                                    <option value="designated">Has designation</option>
+                                    <option value="none">No designation</option>
+                                    @foreach ($facultyMembers->pluck('fac_special_position')->filter()->unique()->sort() as $designation)
+                                        <option value="{{ strtolower($designation) }}">{{ $designation }}</option>
+                                    @endforeach
+                                </select>
+                                <select id="faculty-roster-workload" class="field-input w-full sm:w-auto"
+                                    aria-label="Filter by workload status">
+                                    <option value="all">All workload statuses</option>
+                                    <option value="attention">Near or over limit</option>
+                                    <option value="available">Within limit</option>
+                                    <option value="no_load">No load</option>
+                                </select>
+                                <div class="ml-auto flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                                    <label for="faculty-roster-page-size">Rows</label>
+                                    <select id="faculty-roster-page-size"
+                                        class="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+                                        <option value="10" selected>10</option>
+                                        <option value="25">25</option>
+                                        <option value="50">50</option>
+                                    </select>
+                                    <span id="faculty-roster-page-info" aria-live="polite"></span>
+                                    <button type="button" id="faculty-roster-prev"
+                                        class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+                                    <button type="button" id="faculty-roster-next"
+                                        class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+                                </div>
                             </div>
                             <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
-                                <table class="w-full min-w-[900px] text-left text-sm">
+                                <table class="w-full min-w-[1100px] text-left text-sm">
                                     <thead class="bg-slate-50 text-xs uppercase text-slate-500">
                                         <tr>
                                             <th class="p-3">Name</th>
@@ -199,7 +229,9 @@
                                     <tbody class="divide-y divide-slate-100">
                                         @forelse($facultyMembers as $member)
                                             <tr class="faculty-roster-row"
-                                                data-faculty-search="{{ strtolower($member->full_name . ' ' . $member->fac_rank . ' ' . $member->user?->usr_email . ' ' . $member->program?->dept_code) }}">
+                                                data-faculty-search="{{ strtolower($member->full_name . ' ' . $member->fac_rank . ' ' . $member->user?->usr_email . ' ' . $member->program?->dept_code . ' ' . $member->fac_employee_id . ' ' . $member->fac_special_position) }}"
+                                                data-designation="{{ strtolower($member->fac_special_position ?? '') }}"
+                                                data-workload="{{ $member->load_status === 'Not Yet Assigned' ? 'no_load' : (in_array($member->load_status, ['Near Max', 'Overload'], true) ? 'attention' : 'available') }}">
                                                 <td class="p-3"><button type="button"
                                                         class="flex items-center gap-3 text-left"
                                                         onclick="showFacultyDetails(this)"
@@ -285,12 +317,14 @@
                                                 </td>
                                             </tr>
                                         @endforelse
+                                        @if ($facultyMembers->isNotEmpty())
+                                            <tr id="faculty-roster-no-results" class="hidden">
+                                                <td colspan="8" class="p-5 text-center text-slate-500">No faculty match the selected filters.</td>
+                                            </tr>
+                                        @endif
                                     </tbody>
                                 </table>
                             </div>
-                            @if ($facultyMembers->hasPages())
-                                <div class="mt-4">{{ $facultyMembers->links() }}</div>
-                            @endif
                             <div class="mt-5 flex justify-end border-t border-slate-100 pt-4"><button type="button"
                                     class="topbar-btn btn-secondary"
                                     onclick="showUtilityModal('program-history-modal')">History from past
@@ -548,55 +582,33 @@
                                 </div><button type="button" class="topbar-btn btn-secondary" onclick="hideUtilityModal('add-faculty-modal')">Close</button>
                             </div>
                             <div class="{{ old('_faculty_form') === 'add' && $facultyValidationMessage ? '' : 'hidden' }} mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" data-faculty-validation-alert role="alert" aria-live="assertive">{{ old('_faculty_form') === 'add' ? $facultyValidationMessage : '' }}</div>
-                            <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                                <label class="text-sm font-medium">First Name<input name="usr_first_name" value="{{ old('_faculty_form') === 'add' ? old('usr_first_name') : '' }}" required maxlength="150" class="field-input mt-1"></label><label class="text-sm font-medium">Middle Name<input name="usr_middle_name" value="{{ old('_faculty_form') === 'add' ? old('usr_middle_name') : '' }}" maxlength="150" class="field-input mt-1"></label>
-                                <label class="text-sm font-medium">Last Name<input name="usr_last_name" value="{{ old('_faculty_form') === 'add' ? old('usr_last_name') : '' }}" required maxlength="150" class="field-input mt-1"></label><label class="text-sm font-medium">Suffix<input name="usr_suffix" value="{{ old('_faculty_form') === 'add' ? old('usr_suffix') : '' }}" maxlength="20" class="field-input mt-1"></label>
-                                <label class="text-sm font-medium">Email<input name="usr_email" value="{{ old('_faculty_form') === 'add' ? old('usr_email') : '' }}" type="email" required maxlength="255" class="field-input mt-1"></label><label class="text-sm font-medium">Temporary password<div class="mt-1 flex gap-2"><input id="dean-add-password" name="password" type="password" required minlength="8" class="field-input flex-1"><button type="button" class="topbar-btn btn-secondary" onclick="toggleDeanPassword()" id="dean-add-password-toggle">Show</button></div></label>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                                <label class="text-sm font-medium">First Name <span class="text-red-500">*</span><input name="usr_first_name" value="{{ old('_faculty_form') === 'add' ? old('usr_first_name') : '' }}" required maxlength="150" class="field-input mt-1"></label>
+                                <label class="text-sm font-medium">Middle Name<input name="usr_middle_name" value="{{ old('_faculty_form') === 'add' ? old('usr_middle_name') : '' }}" maxlength="150" class="field-input mt-1"></label>
+                                <label class="text-sm font-medium">Last Name <span class="text-red-500">*</span><input name="usr_last_name" value="{{ old('_faculty_form') === 'add' ? old('usr_last_name') : '' }}" required maxlength="150" class="field-input mt-1"></label>
+                                <label class="text-sm font-medium">Suffix<input name="usr_suffix" value="{{ old('_faculty_form') === 'add' ? old('usr_suffix') : '' }}" maxlength="20" class="field-input mt-1"></label>
+                                <label class="text-sm font-medium">Email <span class="text-red-500">*</span><input name="usr_email" value="{{ old('_faculty_form') === 'add' ? old('usr_email') : '' }}" type="email" required maxlength="255" class="field-input mt-1"></label>
+                                <label class="text-sm font-medium">Temporary password <span class="text-red-500">*</span><div class="mt-1 flex gap-2"><input id="dean-add-password" name="password" type="password" required minlength="8" class="field-input flex-1"><button type="button" class="topbar-btn btn-secondary" onclick="toggleDeanPassword('dean-add-password', this)" id="dean-add-password-toggle">Show</button></div></label>
+                                <label class="text-sm font-medium">Confirm password <span class="text-red-500">*</span><input name="password_confirmation" type="password" required minlength="8" class="field-input mt-1"></label>
                                 <label class="text-sm font-medium">Employee ID<input name="usr_employee_id" value="{{ old('_faculty_form') === 'add' ? old('usr_employee_id') : '' }}" maxlength="255" class="field-input mt-1"></label>
-                                <label class="text-sm font-medium">Rank / Title<select name="usr_rank_title" class="field-input mt-1">
+                                <label class="text-sm font-medium">Rank / Title <span class="text-red-500">*</span><select name="usr_rank_title" required class="field-input mt-1">
                                         <option value="">Select rank</option>
 @foreach (['Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
 <option value="{{ $rank }}">{{ $rank }}</option>
  @endforeach
                                         </select></label>
-                                        <label class="text-sm font-medium">Employment<select
-                                        name="employment_type" required class="field-input mt-1">
-                                        <option value="full_time">Full-time</option>
-                                        <option value="part_time">Part-time</option>
-                                        </select></label>
-                                        <label class="text-sm font-medium">Special Position<select
-                                        name="special_position" class="field-input mt-1">
-                                        <option value="">None</option>
-                                        @foreach (\App\Models\Designation::orderBy('name')->get() as $d)
-                                        <option
-                                        value="{{ $d->name }}">{{ $d->name }}</option>
-                                    @endforeach
-                                    </select></label>
-                                    <div class="sm:col-span-2"><label class="text-sm font-medium">Phone
-                                    number</label>
-                                    <div class="mt-1 flex gap-2"><select id="dean-add-phone-code"
-                                    class="field-input w-32">
-                                    <option value="+63" selected>PH +63</option>
-                                    <option value="+1">US +1</option>
-                                    <option value="+44">UK +44</option>
-                                    <option value="+81">JP +81</option>
-                                    <option value="+82">KR +82</option>
-                                    <option value="+65">SG +65</option>
-                                    <option value="+60">MY +60</option>
-                                    <option value="+62">ID +62</option>
-                                    </select><input id="dean-add-phone-local" type="tel"
-                                    inputmode="numeric" maxlength="10" required
-                                    oninput="this.value=this.value.replace(/\D/g,'').slice(0,10)"
-                                    class="field-input flex-1" placeholder="9123456789"><input
-                                    id="dean-add-phone-full" name="role_phone_number" type="hidden"
-                                    value="{{ old('_faculty_form') === 'add' ? old('role_phone_number') : '' }}"></div>
-                                    <p class="text-xs text-slate-400">Country code replaces the leading 0. Enter
-                                    digits only.</p>
-                                    </div>
-                                    <label class="text-sm font-medium">Address<input name="role_address"
-                                    value="{{ old('_faculty_form') === 'add' ? old('role_address') : '' }}"
-                                    maxlength="255" class="field-input mt-1"></label>
-                                    </div>
+                                         <label class="text-sm font-medium">Special Position<select
+                                         name="special_position" class="field-input mt-1">
+                                         <option value="">None</option>
+                                         @foreach (\App\Models\Designation::orderBy('name')->get() as $d)
+                                         <option
+                                         value="{{ $d->name }}">{{ $d->name }}</option>
+                                     @endforeach
+                                     </select></label>
+                                     <label class="text-sm font-medium sm:col-span-2">Address<input name="role_address"
+                                     value="{{ old('_faculty_form') === 'add' ? old('role_address') : '' }}"
+                                     maxlength="255" class="field-input mt-1"></label>
+                                     </div>
                                     <div class="mt-5 flex justify-end gap-2"><button type="button"
                                     class="topbar-btn btn-secondary"
                                     onclick="hideUtilityModal('add-faculty-modal')">Cancel</button><button
@@ -683,11 +695,66 @@
                     </div>
                     </div>
                     <script>
-                        document.getElementById('faculty-roster-search')?.addEventListener('input', event => {
-                            const term = event.target.value.trim().toLowerCase();
-                            document.querySelectorAll('.faculty-roster-row').forEach(row => row.classList.toggle('hidden', !row
-                                .dataset.facultySearch.includes(term)));
+                        const facultyRosterRows = [...document.querySelectorAll('.faculty-roster-row')];
+                        const facultyRosterSearch = document.getElementById('faculty-roster-search');
+                        const facultyRosterDesignation = document.getElementById('faculty-roster-designation');
+                        const facultyRosterWorkload = document.getElementById('faculty-roster-workload');
+                        const facultyRosterPageSize = document.getElementById('faculty-roster-page-size');
+                        let facultyRosterPage = 1;
+
+                        function renderFacultyRoster() {
+                            const term = facultyRosterSearch.value.trim().toLowerCase();
+                            const designation = facultyRosterDesignation.value;
+                            const workload = facultyRosterWorkload.value;
+                            const matchingRows = facultyRosterRows.filter(row => {
+                                const matchesSearch = row.dataset.facultySearch.includes(term);
+                                const matchesDesignation = designation === 'all' ||
+                                    (designation === 'designated' && row.dataset.designation !== '') ||
+                                    (designation === 'none' && row.dataset.designation === '') ||
+                                    row.dataset.designation === designation;
+                                const matchesWorkload = workload === 'all' || row.dataset.workload === workload;
+                                return matchesSearch && matchesDesignation && matchesWorkload;
+                            });
+                            const pageSize = Number(facultyRosterPageSize.value);
+                            const pageCount = Math.max(1, Math.ceil(matchingRows.length / pageSize));
+                            facultyRosterPage = Math.min(facultyRosterPage, pageCount);
+                            const firstIndex = (facultyRosterPage - 1) * pageSize;
+                            const visibleRows = new Set(matchingRows.slice(firstIndex, firstIndex + pageSize));
+
+                            facultyRosterRows.forEach(row => row.classList.toggle('hidden', !visibleRows.has(row)));
+                            document.getElementById('faculty-roster-no-results')?.classList.toggle('hidden', matchingRows.length > 0);
+                            document.getElementById('faculty-roster-page-info').textContent = matchingRows.length ?
+                                `${firstIndex + 1}-${Math.min(firstIndex + pageSize, matchingRows.length)} of ${matchingRows.length}` :
+                                '0 of 0';
+                            document.getElementById('faculty-roster-prev').disabled = facultyRosterPage <= 1;
+                            document.getElementById('faculty-roster-next').disabled = facultyRosterPage >= pageCount;
+                        }
+
+                        facultyRosterSearch?.addEventListener('input', () => {
+                            facultyRosterPage = 1;
+                            renderFacultyRoster();
                         });
+                        facultyRosterDesignation?.addEventListener('change', () => {
+                            facultyRosterPage = 1;
+                            renderFacultyRoster();
+                        });
+                        facultyRosterWorkload?.addEventListener('change', () => {
+                            facultyRosterPage = 1;
+                            renderFacultyRoster();
+                        });
+                        facultyRosterPageSize?.addEventListener('change', () => {
+                            facultyRosterPage = 1;
+                            renderFacultyRoster();
+                        });
+                        document.getElementById('faculty-roster-prev')?.addEventListener('click', () => {
+                            facultyRosterPage--;
+                            renderFacultyRoster();
+                        });
+                        document.getElementById('faculty-roster-next')?.addEventListener('click', () => {
+                            facultyRosterPage++;
+                            renderFacultyRoster();
+                        });
+                        renderFacultyRoster();
 
                         function filterFacultyOptions(input, selectId) {
                             const term = input.value.trim().toLowerCase();
@@ -755,18 +822,11 @@
                             modal.classList.add('flex');
                         }
 
-                        function toggleDeanPassword() {
-                            const field = document.getElementById('dean-add-password');
-                            const button = document.getElementById('dean-add-password-toggle');
+                        function toggleDeanPassword(id, button) {
+                            const field = document.getElementById(id);
                             field.type = field.type === 'password' ? 'text' : 'password';
                             button.textContent = field.type === 'password' ? 'Show' : 'Hide';
                         }
-                        document.getElementById('add-faculty-modal')?.querySelector('form')?.addEventListener('submit', () => {
-                            const code = document.getElementById('dean-add-phone-code').value;
-                            const local = document.getElementById('dean-add-phone-local').value.replace(/\D/g, '').replace(/^0/,
-                                '');
-                            document.getElementById('dean-add-phone-full').value = `${code}${local}`;
-                        });
                         document.getElementById('edit-faculty-form')?.addEventListener('submit', () => {
                             const code = document.getElementById('dean-edit-phone-code').value;
                             const local = document.getElementById('dean-edit-phone-local').value.replace(/\D/g, '').replace(/^0/,
@@ -786,8 +846,6 @@
                         }
 
                         @if ($facultyValidationMessage && old('_faculty_form') === 'add')
-                            restorePhoneNumber(@json(old('role_phone_number')), document.getElementById('dean-add-phone-code'), document
-                                .getElementById('dean-add-phone-local'));
                             showUtilityModal('add-faculty-modal');
                         @elseif ($facultyValidationMessage && old('_faculty_form') === 'edit' && old('_faculty_id'))
                             const failedEditFacultyId = @json(old('_faculty_id'));
@@ -832,18 +890,17 @@
                     @endif
                     </div>
                     <div id="program-list-view" style="{{ $selectedDepartment ? 'display:none;' : '' }}">
-                    <div class="mx-5 mt-5 flex flex-wrap items-center justify-between gap-3">
+                    <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                    <div style="font-size:20px;font-weight:800;">Program Overview</div>
-                    <div style="font-size:13px;color:var(--text3);margin-top:3px;">Select a program to view
-                    details and faculty</div>
+                    <h1 class="text-2xl font-bold">Departments &amp; Faculty Management</h1>
+                    <p class="mt-1 text-base text-slate-500">Select a department to manage its faculty and chairperson.</p>
                     </div>
                     @if ($assignedCollege)
                     <button type="button" class="topbar-btn btn-primary"
                     onclick="showUtilityModal('add-department-modal')">+ Add Department</button>
                     @endif
                     </div>
-                    <div class="three-col mx-5 mt-4" id="program-list-grid"></div>
+                    <div class="three-col mt-5" id="program-list-grid"></div>
                     </div>
                     <div id="program-detail-view"
                     style="{{ $selectedDepartment ? 'display:block;' : 'display:none;' }}">
@@ -1110,7 +1167,7 @@
                             const titles = {
                                 'page-dashboard': 'Dean Dashboard',
                                 'page-faculty': 'Faculty Workload Overview',
-                                'page-departments': 'Program Overview',
+                                'page-departments': 'Departments & Faculty Management',
                                 'page-approvals': 'Schedule Approvals',
                                 'page-overload': 'Overload Alerts',
                                 'page-reports': 'Schedule Reports',
@@ -1418,13 +1475,13 @@
 
                             document.getElementById('program-list-view').style.display = 'none';
                             document.getElementById('program-detail-view').style.display = 'block';
-                            document.getElementById('topbar-title').textContent = p.code + ' — Faculty';
+                            document.getElementById('topbar-title').textContent = p.code + ' — Faculty Management';
                         }
 
                         function closeProgram() {
                             document.getElementById('program-detail-view').style.display = 'none';
                             document.getElementById('program-list-view').style.display = 'block';
-                            document.getElementById('topbar-title').textContent = 'Program Overview';
+                            document.getElementById('topbar-title').textContent = 'Departments & Faculty Management';
                             history.replaceState(null, '', @json(route('dean.departments')));
                         }
                     </script>

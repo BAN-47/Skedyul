@@ -30,6 +30,13 @@ class LoginControllerAvailabilityTest extends TestCase
         });
     }
 
+    public function test_homepage_log_in_link_uses_the_named_login_route(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('href="' . route('login') . '"', false);
+    }
+
     public function test_valid_login_still_redirects_to_the_role_dashboard(): void
     {
         $userId = (string) Str::uuid();

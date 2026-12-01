@@ -32,7 +32,8 @@
 
         <a href="{{ route('dean.departments') }}"
             class="nav-item {{ request()->routeIs('dean.departments') ? 'active' : '' }}">
-            <span class="nav-icon"><i class="ti ti-building-community" aria-hidden="true"></i></span> Departments
+            <span class="nav-icon"><i class="ti ti-building-community" aria-hidden="true"></i></span>
+            <span class="nav-label">Departments &amp; Faculty Management</span>
         </a>
         <a href="{{ route('dean.faculty_workload') }}"
             class="nav-item {{ request()->routeIs('dean.faculty_workload') ? 'active' : '' }}">

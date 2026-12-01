@@ -51,7 +51,7 @@
                         <a href="#features" class="hidden text-white/80 transition hover:text-white hover:underline hover:underline-offset-8 md:inline">Features</a>
                         <a href="#about" class="hidden text-white/80 transition hover:text-white hover:underline hover:underline-offset-8 md:inline">About Us</a>
                         <a href="#contact" class="hidden text-white/80 transition hover:text-white hover:underline hover:underline-offset-8 md:inline">Contact</a>
-                        <a href="/login" class="inline-flex items-center rounded-lg bg-blue-600 px-6 py-2 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 transition hover:-translate-y-px hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-slate-900">
+                        <a href="{{ route('login') }}" class="inline-flex items-center rounded-lg bg-blue-600 px-6 py-2 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 transition hover:-translate-y-px hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-slate-900">
                             LOG IN
                         </a>
                     </nav>

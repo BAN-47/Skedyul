@@ -24,38 +24,23 @@
 
         <div class="app-main relative">
 
-            <div class="topbar">
-                <div class="topbar-title">Faculty Management</div>
-                <div class="flex items-center gap-2.5">
-                    <span class="badge badge-blue text-[11px]">
-                        {{ $program->prog_code ?? ($department->dept_code ?? 'DEPT') }}
-                        @if ($academicYear)
-                        &middot; {{ $academicYear->ay_academic_year }}
-                        @endif
-                        @if ($semester)
-                        &middot; {{ $semester->sem_name }}
-                        @endif
-                    </span>
-                    <div class="relative flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-slate-100 text-slate-600 text-[13px] font-semibold cursor-pointer hover:bg-slate-200 transition"
-                        id="notif-btn" onclick="toggleNotifPanel()">
-                        Notifications
-                    </div>
-                </div>
-            </div>
-
-            <div class="hidden absolute top-[60px] right-7 w-[340px] max-h-[420px] overflow-y-auto bg-white rounded-2xl border border-slate-200 shadow-[0_20px_60px_rgba(0,0,0,.15)] z-50"
-                id="notif-panel">
-                <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-                    <span class="text-[14px] font-bold text-slate-900">Notifications</span>
-                </div>
-                <div class="px-4 py-6 text-center text-[13px] text-slate-400">No notifications yet.</div>
-            </div>
+            @include('partials.chair_header', [
+                'title' => 'Faculty Management',
+                'badgeText' => trim(($program?->dept_code ?? $department?->college_code ?? 'DEPT')
+                    . ($academicYear ? ' · ' . $academicYear->ay_academic_year : '')
+                    . ($semester ? ' · ' . $semester->sem_name : '')),
+            ])
 
             <div class="page-content">
 
                 @if (session('success'))
                 <div role="status" class="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
                     {{ session('success') }}
+                </div>
+                @endif
+                @if (session('error'))
+                <div role="alert" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+                    {{ session('error') }}
                 </div>
                 @endif
                 @if ($errors->any())
@@ -73,7 +58,7 @@
                             + Add Faculty
                         </button>
                     </div>
-                    <form method="GET" action="{{ route('chair.faculty_load') }}" class="flex flex-col gap-1">
+                    <form method="GET" action="{{ route('chair.faculty.index') }}" class="flex flex-col gap-1">
                         <label for="faculty-load-semester" class="text-xs font-semibold text-slate-600">
                             Teaching load term
                         </label>
@@ -313,7 +298,7 @@
                                                     </svg>
                                                 </button>
                                                 <form method="POST"
-                                                    action="{{ route('chair.faculty_load.faculty.destroy', ['faculty' => $fl['id']]) }}"
+                                                    action="{{ route('chair.faculty.destroy', ['faculty' => $fl['id']]) }}"
                                                     onsubmit="return confirm('Delete this faculty account?');">
                                                     @csrf
                                                     @method('DELETE')
@@ -360,7 +345,7 @@
 
         <div id="faculty-add-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4"
             role="dialog" aria-modal="true" aria-labelledby="faculty-add-title">
-            <form id="faculty-add-form" method="POST" action="{{ route('chair.faculty_load.faculty.store') }}"
+            <form id="faculty-add-form" method="POST" action="{{ route('chair.faculty.store') }}"
                 class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
                 @csrf
                 <input type="hidden" name="semester" value="{{ $semester?->sem_id }}">
@@ -368,7 +353,7 @@
                     <div>
                         <h2 id="faculty-add-title" class="text-lg font-bold text-slate-900">Add User Account</h2>
                         <p class="mt-1 text-sm text-slate-500">New faculty will be assigned to
-                            {{ $program->dept_code ?? 'your department' }}{{ $department?->college_code ? ' · ' . $department->college_code : '' }}.
+                            {{ $program?->dept_code ?? 'your department' }}{{ $department?->college_code ? ' · ' . $department->college_code : '' }}.
                         </p>
                     </div>
                     <button type="button" class="btn btn-secondary shrink-0"
@@ -639,109 +624,6 @@
         <div class="toast" id="toast"><span id="toast-msg"></span></div>
 
         <script>
-            const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').content;
-
-            function toggleNotifPanel() {
-                document.getElementById('notif-panel').classList.toggle('hidden');
-            }
-            document.addEventListener('click', function(e) {
-                const panel = document.getElementById('notif-panel');
-                const btn = document.getElementById('notif-btn');
-                if (panel && btn && !panel.contains(e.target) && !btn.contains(e.target)) {
-                    panel.classList.add('hidden');
-                }
-            });
-
-            (() => {
-                const search = document.getElementById('faculty-load-search');
-                const rows = [...document.querySelectorAll('[data-load-row]')];
-                const noResults = document.getElementById('faculty-load-no-results');
-                const info = document.getElementById('faculty-load-page-info');
-                const previous = document.getElementById('faculty-load-prev');
-                const next = document.getElementById('faculty-load-next');
-                const pageSizeSelect = document.getElementById('faculty-load-page-size');
-                const employmentFilter = document.getElementById('faculty-load-employment-filter');
-                const designationFilter = document.getElementById('faculty-load-designation-filter');
-                const statusFilter = document.getElementById('faculty-load-status-filter');
-                const accountStatusButtons = [...document.querySelectorAll('[data-account-status]')];
-                let pageSize = Number(pageSizeSelect.value);
-                let page = 0;
-                let accountStatus = 'all';
-
-                function render() {
-                    const query = search.value.trim().toLowerCase();
-                    const employment = employmentFilter.value;
-                    const designation = designationFilter.value;
-                    const status = statusFilter.value;
-                    const matches = rows.filter(row => row.dataset.search.includes(query) &&
-                        (employment === 'all' || row.dataset.employment === employment) &&
-                        (accountStatus === 'all' || row.dataset.accountStatus === accountStatus) &&
-                        (designation === 'all' || (designation === 'designated' ? row.dataset.designated === '1' : row
-                            .dataset.designated === '0')) &&
-                        (status === 'all' || row.dataset.loadStatus === status));
-                    const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
-                    page = Math.min(page, pageCount - 1);
-                    const start = page * pageSize;
-                    rows.forEach(row => {
-                        row.style.display = 'none';
-                    });
-                    matches.slice(start, start + pageSize).forEach(row => {
-                        row.style.display = '';
-                    });
-                    noResults.classList.toggle('hidden', matches.length > 0 || rows.length === 0);
-                    info.textContent = matches.length ?
-                        `Showing ${start + 1}–${Math.min(start + pageSize, matches.length)} of ${matches.length}` :
-                        'Showing 0 of 0';
-                    previous.disabled = page === 0;
-                    next.disabled = page >= pageCount - 1;
-                }
-
-                search.addEventListener('input', () => {
-                    page = 0;
-                    render();
-                });
-                employmentFilter.addEventListener('change', () => {
-                    page = 0;
-                    render();
-                });
-                designationFilter.addEventListener('change', () => {
-                    page = 0;
-                    render();
-                });
-                statusFilter.addEventListener('change', () => {
-                    page = 0;
-                    render();
-                });
-                accountStatusButtons.forEach(button => button.addEventListener('click', () => {
-                    accountStatus = button.dataset.accountStatus;
-                    accountStatusButtons.forEach(option => {
-                        option.classList.toggle('bg-blue-600', option === button);
-                        option.classList.toggle('text-white', option === button);
-                        option.classList.toggle('border-slate-200', option !== button);
-                        option.classList.toggle('bg-white', option !== button);
-                        option.classList.toggle('text-slate-600', option !== button);
-                    });
-                    page = 0;
-                    render();
-                }));
-                pageSizeSelect.addEventListener('change', () => {
-                    pageSize = Number(pageSizeSelect.value);
-                    page = 0;
-                    render();
-                });
-                previous.addEventListener('click', () => {
-                    page--;
-                    render();
-                });
-                next.addEventListener('click', () => {
-                    page++;
-                    render();
-                });
-                render();
-            })();
-
-            const facultyEditForm = document.getElementById('faculty-edit-form');
-
             function openAddFacultyModal() {
                 document.getElementById('faculty-add-modal').classList.remove('hidden');
                 document.getElementById('faculty-add-modal').classList.add('flex');
@@ -757,16 +639,9 @@
                 const input = document.getElementById(inputId);
                 const visible = input.type === 'password';
                 input.type = visible ? 'text' : 'password';
-                const label = visible ? 'Hide password' : 'Show password';
-                const text = button.querySelector('[data-password-toggle-label]');
-                if (text) {
-                    text.textContent = label;
-                } else {
-                    button.textContent = visible ? 'Hide' : 'Show';
-                }
-                button.title = label;
-                button.setAttribute('aria-label', label);
-                button.setAttribute('aria-pressed', visible ? 'true' : 'false');
+                button.textContent = visible ? 'Hide' : 'Show';
+                button.title = visible ? 'Hide password' : 'Show password';
+                button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
             }
 
             function sanitizeFacultyPhone(input) {
@@ -832,12 +707,15 @@
                 }
                 select.value = value || '';
             }
+
             syncFacultyPhone('faculty-add-form', 'add-phone-code', 'add-phone-local', 'add-phone-full');
             syncFacultyPhone('faculty-edit-form', 'edit-phone-code', 'edit-phone-local', 'edit-phone-full');
+
+            const facultyEditForm = document.getElementById('faculty-edit-form');
             document.querySelectorAll('[data-edit-faculty]').forEach(button => {
                 button.addEventListener('click', () => {
                     facultyEditForm.action =
-                        `{{ url('/chair/faculty-load/faculty') }}/${encodeURIComponent(button.dataset.id)}`;
+                        `{{ url('/chair/faculty') }}/${encodeURIComponent(button.dataset.id)}`;
                     document.getElementById('edit-first-name').value = button.dataset.firstName || '';
                     document.getElementById('edit-middle-name').value = button.dataset.middleName || '';
                     document.getElementById('edit-last-name').value = button.dataset.lastName || '';
@@ -854,12 +732,6 @@
                     document.getElementById('edit-password').value = '';
                     document.getElementById('edit-password-confirmation').value = '';
                     document.getElementById('edit-password').type = 'password';
-                    document.getElementById('edit-password').nextElementSibling.setAttribute('aria-label',
-                        'Show password');
-                    document.getElementById('edit-password').nextElementSibling.setAttribute('title',
-                        'Show password');
-                    document.getElementById('edit-password').nextElementSibling.setAttribute('aria-pressed',
-                        'false');
                     document.getElementById('faculty-edit-modal').classList.remove('hidden');
                     document.getElementById('faculty-edit-modal').classList.add('flex');
                 });
@@ -873,19 +745,14 @@
 
             function syncDesignationCap() {
                 const option = designationSelect.selectedOptions[0];
-                const positionCap = option?.dataset.maxHours || {
-                    {
-                        \
-                        App\ Services\ ScheduleAssignmentService::TOTAL_MAX_HOURS
-                    }
-                };
+                const positionCap = option?.dataset.maxHours || {{ \App\Services\ScheduleAssignmentService::TOTAL_MAX_HOURS }};
                 designationCapNote.textContent = designationEmployment === 'part_time' ?
                     `Part-time faculty have a shared {{ \App\Services\ScheduleAssignmentService::PART_TIME_MAX_HOURS }}-hour limit across Day and Evening. The selected designation does not replace this shared limit.` :
                     `This designation sets the Day teaching limit to ${positionCap} hours. The Evening limit remains {{ \App\Services\ScheduleAssignmentService::EVENING_MAX_HOURS }} hours.`;
             }
 
             function openDesignationModal(button) {
-                designationForm.action = `{{ url('/chair/faculty-load') }}/${button.dataset.id}/special-position`;
+                designationForm.action = `{{ url('/chair/faculty') }}/${button.dataset.id}/special-position`;
                 document.getElementById('designation-modal-person').textContent = button.dataset.name;
                 designationEmployment = button.dataset.employment;
                 designationSelect.value = button.dataset.position || '';
@@ -910,12 +777,68 @@
                 }
             });
 
-            function showToast(msg) {
-                const t = document.getElementById('toast');
-                document.getElementById('toast-msg').textContent = msg;
-                t.classList.add('show');
-                setTimeout(() => t.classList.remove('show'), 3200);
-            }
+            // Client-side filter + pagination (purely visual; server already filtered the rows).
+            (() => {
+                const rows = [...document.querySelectorAll('[data-load-row]')];
+                const noResults = document.getElementById('faculty-load-no-results');
+                const info = document.getElementById('faculty-load-page-info');
+                const previous = document.getElementById('faculty-load-prev');
+                const next = document.getElementById('faculty-load-next');
+                const pageSizeSelect = document.getElementById('faculty-load-page-size');
+                const employmentFilter = document.getElementById('faculty-load-employment-filter');
+                const designationFilter = document.getElementById('faculty-load-designation-filter');
+                const statusFilter = document.getElementById('faculty-load-status-filter');
+                const accountStatusButtons = [...document.querySelectorAll('[data-account-status]')];
+                let pageSize = Number(pageSizeSelect.value);
+                let page = 0;
+                let accountStatus = 'all';
+
+                function render() {
+                    const employment = employmentFilter.value;
+                    const designation = designationFilter.value;
+                    const status = statusFilter.value;
+                    const matches = rows.filter(row =>
+                        (employment === 'all' || row.dataset.employment === employment) &&
+                        (accountStatus === 'all' || row.dataset.accountStatus === accountStatus) &&
+                        (designation === 'all' || (designation === 'designated' ? row.dataset.designated === '1' : row.dataset.designated === '0')) &&
+                        (status === 'all' || row.dataset.loadStatus === status));
+                    const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+                    page = Math.min(page, pageCount - 1);
+                    const start = page * pageSize;
+                    rows.forEach(row => row.style.display = 'none');
+                    matches.slice(start, start + pageSize).forEach(row => row.style.display = '');
+                    noResults.classList.toggle('hidden', matches.length > 0 || rows.length === 0);
+                    info.textContent = matches.length ?
+                        `Showing ${start + 1}–${Math.min(start + pageSize, matches.length)} of ${matches.length}` :
+                        'Showing 0 of 0';
+                    previous.disabled = page === 0;
+                    next.disabled = page >= pageCount - 1;
+                }
+
+                employmentFilter.addEventListener('change', () => { page = 0; render(); });
+                designationFilter.addEventListener('change', () => { page = 0; render(); });
+                statusFilter.addEventListener('change', () => { page = 0; render(); });
+                accountStatusButtons.forEach(button => button.addEventListener('click', () => {
+                    accountStatus = button.dataset.accountStatus;
+                    accountStatusButtons.forEach(option => {
+                        option.classList.toggle('bg-blue-600', option === button);
+                        option.classList.toggle('text-white', option === button);
+                        option.classList.toggle('border-slate-200', option !== button);
+                        option.classList.toggle('bg-white', option !== button);
+                        option.classList.toggle('text-slate-600', option !== button);
+                    });
+                    page = 0;
+                    render();
+                }));
+                pageSizeSelect.addEventListener('change', () => {
+                    pageSize = Number(pageSizeSelect.value);
+                    page = 0;
+                    render();
+                });
+                previous.addEventListener('click', () => { page--; render(); });
+                next.addEventListener('click', () => { page++; render(); });
+                render();
+            })();
         </script>
 
 </body>
