@@ -46,7 +46,7 @@ class RegistrationController extends Controller
             'usr_middle_name' => ['nullable', 'string', 'max:150', 'regex:/^[\p{L}\s\-\'\.]+$/u'],
             'usr_last_name' => ['required', 'string', 'max:150', 'regex:/^[\p{L}\s\-\'\.]+$/u'],
             'usr_suffix' => ['nullable', 'string', 'max:20', 'regex:/^[\p{L}\s\-\'\.]+$/u'],
-            'usr_employee_id' => ['required', 'string', 'max:255', 'regex:/^[\p{L}\p{N}-]+$/u'],
+            'usr_employee_id' => ['required', 'integer', 'regex:/^[\p{L}\p{N}-]+$/u'],
             'usr_email' => ['required', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'usr_gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],

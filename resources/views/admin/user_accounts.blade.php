@@ -91,170 +91,170 @@
                             <thead>
                                 <tr>
                                     @foreach (['Name (A–Z)', 'Role', 'Email', 'Status', 'Action'] as $h)
-                                        <th>{{ $h }}</th>
+                                    <th>{{ $h }}</th>
                                     @endforeach
                                 </tr>
                             </thead>
 
                             <tbody>
                                 @forelse($users as $user)
-                                    @php
-                                        $displayName = trim(
-                                            implode(
-                                                ' ',
-                                                array_filter([
-                                                    $user->usr_first_name,
-                                                    $user->usr_middle_name,
-                                                    $user->usr_last_name,
-                                                    $user->usr_suffix,
-                                                ]),
-                                            ),
-                                        );
+                                @php
+                                $displayName = trim(
+                                implode(
+                                ' ',
+                                array_filter([
+                                $user->usr_first_name,
+                                $user->usr_middle_name,
+                                $user->usr_last_name,
+                                $user->usr_suffix,
+                                ]),
+                                ),
+                                );
 
-                                        $displayName = $displayName ?: $user->usr_name;
+                                $displayName = $displayName ?: $user->usr_name;
 
-                                        $colors = ['#2563eb', '#16a34a', '#d97706', '#0891b2', '#7c3aed'];
-                                        $colorIndex = crc32($displayName) % count($colors);
-                                        $avatarColor = $colors[$colorIndex];
-                                        $avatarUrl = match ($user->usr_role) {
-                                            'faculty' => $user->faculty?->fac_profile_image
-                                                ? \App\Services\ProfileImageStorage::url(
-                                                    $user->faculty->fac_profile_image,
-                                                    'faculty_profile',
-                                                )
-                                                : null,
-                                            'dean' => $user->dean?->dean_profile_image
-                                                ? \App\Services\ProfileImageStorage::url(
-                                                    $user->dean->dean_profile_image,
-                                                    'dean_profile',
-                                                )
-                                                : ($user->faculty?->fac_profile_image
-                                                    ? \App\Services\ProfileImageStorage::url(
-                                                        $user->faculty->fac_profile_image,
-                                                        'faculty_profile',
-                                                    )
-                                                    : null),
-                                            'department_chair' => $user->deptChair?->dc_profile_image
-                                                ? \App\Services\ProfileImageStorage::url(
-                                                    $user->deptChair->dc_profile_image,
-                                                    'chair_profile',
-                                                )
-                                                : ($user->faculty?->fac_profile_image
-                                                    ? \App\Services\ProfileImageStorage::url(
-                                                        $user->faculty->fac_profile_image,
-                                                        'faculty_profile',
-                                                    )
-                                                    : null),
-                                            default => null,
-                                        };
+                                $colors = ['#2563eb', '#16a34a', '#d97706', '#0891b2', '#7c3aed'];
+                                $colorIndex = crc32($displayName) % count($colors);
+                                $avatarColor = $colors[$colorIndex];
+                                $avatarUrl = match ($user->usr_role) {
+                                'faculty' => $user->faculty?->fac_profile_image
+                                ? \App\Services\ProfileImageStorage::url(
+                                $user->faculty->fac_profile_image,
+                                'faculty_profile',
+                                )
+                                : null,
+                                'dean' => $user->dean?->dean_profile_image
+                                ? \App\Services\ProfileImageStorage::url(
+                                $user->dean->dean_profile_image,
+                                'dean_profile',
+                                )
+                                : ($user->faculty?->fac_profile_image
+                                ? \App\Services\ProfileImageStorage::url(
+                                $user->faculty->fac_profile_image,
+                                'faculty_profile',
+                                )
+                                : null),
+                                'department_chair' => $user->deptChair?->dc_profile_image
+                                ? \App\Services\ProfileImageStorage::url(
+                                $user->deptChair->dc_profile_image,
+                                'chair_profile',
+                                )
+                                : ($user->faculty?->fac_profile_image
+                                ? \App\Services\ProfileImageStorage::url(
+                                $user->faculty->fac_profile_image,
+                                'faculty_profile',
+                                )
+                                : null),
+                                default => null,
+                                };
 
-                                        $roleLabels = [
-                                            'faculty' => 'Faculty Member',
-                                            'department_chair' => 'Department Chairperson',
-                                            'dean' => 'College Dean',
-                                            'system_admin' => 'System Administrator',
-                                        ];
-                                        $roleLabel = $roleLabels[$user->usr_role] ?? ucfirst($user->usr_role);
-                                        $specialPosition = trim((string) ($user->faculty?->fac_special_position ?? ''));
-                                    @endphp
+                                $roleLabels = [
+                                'faculty' => 'Faculty Member',
+                                'department_chair' => 'Department Chairperson',
+                                'dean' => 'College Dean',
+                                'system_admin' => 'System Administrator',
+                                ];
+                                $roleLabel = $roleLabels[$user->usr_role] ?? ucfirst($user->usr_role);
+                                $specialPosition = trim((string) ($user->faculty?->fac_special_position ?? ''));
+                                @endphp
 
-                                    <tr class="user-row" data-user-id="{{ $user->usr_id }}"
-                                        data-name="{{ $displayName }}" data-first-name="{{ $user->usr_first_name }}"
-                                        data-last-name="{{ $user->usr_last_name }}" data-role="{{ $user->usr_role }}"
-                                        data-special-position="{{ $user->faculty?->fac_special_position ?? '' }}"
-                                        data-email="{{ $user->usr_email }}"
-                                        data-active="{{ $user->usr_is_active ? '1' : '0' }}"
-                                        data-bio="{{ $user->usr_bio }}"
-                                        data-room-location="{{ $user->room_location }}">
+                                <tr class="user-row" data-user-id="{{ $user->usr_id }}"
+                                    data-name="{{ $displayName }}" data-first-name="{{ $user->usr_first_name }}"
+                                    data-last-name="{{ $user->usr_last_name }}" data-role="{{ $user->usr_role }}"
+                                    data-special-position="{{ $user->faculty?->fac_special_position ?? '' }}"
+                                    data-email="{{ $user->usr_email }}"
+                                    data-active="{{ $user->usr_is_active ? '1' : '0' }}"
+                                    data-bio="{{ $user->usr_bio }}"
+                                    data-room-location="{{ $user->room_location }}">
 
-                                        <td>
-                                            <div class="flex items-center gap-2.5">
+                                    <td>
+                                        <div class="flex items-center gap-2.5">
 
-                                                <div class="w-[34px] h-[34px] rounded-full flex items-center justify-center text-[13px] font-extrabold text-white flex-shrink-0 overflow-hidden"
-                                                    style="background:{{ $avatarColor }};">
-                                                    @if ($avatarUrl)
-                                                        <img src="{{ $avatarUrl }}"
-                                                            alt="{{ $displayName }} profile photo"
-                                                            class="h-full w-full object-cover">
-                                                    @else
-                                                        {{ strtoupper(substr($displayName, 0, 1)) }}
-                                                    @endif
-                                                </div>
-
-                                                <button type="button"
-                                                    onclick="openProfileModal('{{ $user->usr_id }}')"
-                                                    class="font-semibold text-[13px] text-slate-900 hover:text-blue-600 text-left">
-                                                    {{ $displayName }}
-                                                </button>
-
-                                            </div>
-                                        </td>
-
-                                        <td>
-                                            <div class="flex flex-col items-start gap-1">
-                                                <span class="badge badge-grey">
-                                                    {{ $roleLabel }}
-                                                </span>
-                                                @if ($specialPosition !== '')
-                                                    <span class="text-[11px] text-slate-500">
-                                                        @if (mb_strtolower($specialPosition) === mb_strtolower($roleLabel))
-                                                            Load cap:
-                                                        @else
-                                                            {{ $specialPosition }} ·
-                                                        @endif
-                                                        {{ rtrim(rtrim(number_format((float) $user->faculty->fac_special_position_max_hours, 2), '0'), '.') }}h/week
-                                                    </span>
+                                            <div class="w-[34px] h-[34px] rounded-full flex items-center justify-center text-[13px] font-extrabold text-white flex-shrink-0 overflow-hidden"
+                                                style="background:{{ $avatarColor }};">
+                                                @if ($avatarUrl)
+                                                <img src="{{ $avatarUrl }}"
+                                                    alt="{{ $displayName }} profile photo"
+                                                    class="h-full w-full object-cover">
+                                                @else
+                                                {{ strtoupper(substr($displayName, 0, 1)) }}
                                                 @endif
                                             </div>
-                                        </td>
 
-                                        <td class="text-slate-500">
-                                            {{ $user->usr_email }}
-                                        </td>
+                                            <button type="button"
+                                                onclick="openProfileModal('{{ $user->usr_id }}')"
+                                                class="font-semibold text-[13px] text-slate-900 hover:text-blue-600 text-left">
+                                                {{ $displayName }}
+                                            </button>
 
-                                        <td>
-                                            <span
-                                                class="badge {{ $user->usr_is_active ? 'badge-green' : 'badge-amber' }}">
-                                                {{ $user->usr_is_active ? 'Active' : 'Inactive' }}
+                                        </div>
+                                    </td>
+
+                                    <td>
+                                        <div class="flex flex-col items-start gap-1">
+                                            <span class="badge badge-grey">
+                                                {{ $roleLabel }}
                                             </span>
-                                        </td>
+                                            @if ($specialPosition !== '')
+                                            <span class="text-[11px] text-slate-500">
+                                                @if (mb_strtolower($specialPosition) === mb_strtolower($roleLabel))
+                                                Load cap:
+                                                @else
+                                                {{ $specialPosition }} ·
+                                                @endif
+                                                {{ rtrim(rtrim(number_format((float) $user->faculty->fac_special_position_max_hours, 2), '0'), '.') }}h/week
+                                            </span>
+                                            @endif
+                                        </div>
+                                    </td>
 
-                                        <td>
-                                            <div class="flex gap-1.5">
+                                    <td class="text-slate-500">
+                                        {{ $user->usr_email }}
+                                    </td>
 
-                                                <button type="button"
-                                                    class="btn btn-secondary !px-3 !py-1.5 !text-[12px]"
-                                                    onclick="openEditModal('{{ $user->usr_id }}')">
-                                                    Edit
+                                    <td>
+                                        <span
+                                            class="badge {{ $user->usr_is_active ? 'badge-green' : 'badge-amber' }}">
+                                            {{ $user->usr_is_active ? 'Active' : 'Inactive' }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <div class="flex gap-1.5">
+
+                                            <button type="button"
+                                                class="btn btn-secondary !px-3 !py-1.5 !text-[12px]"
+                                                onclick="openEditModal('{{ $user->usr_id }}')">
+                                                Edit
+                                            </button>
+
+                                            <form method="POST"
+                                                action="{{ route('admin.users.destroy', ['id' => $user->usr_id]) }}"
+                                                onsubmit="return confirm('Delete this user?')" class="inline">
+
+                                                @csrf
+                                                @method('DELETE')
+
+                                                <button type="submit"
+                                                    class="btn btn-danger !px-3 !py-1.5 !text-[12px]">
+                                                    Delete
                                                 </button>
 
-                                                <form method="POST"
-                                                    action="{{ route('admin.users.destroy', ['id' => $user->usr_id]) }}"
-                                                    onsubmit="return confirm('Delete this user?')" class="inline">
+                                            </form>
 
-                                                    @csrf
-                                                    @method('DELETE')
+                                        </div>
+                                    </td>
 
-                                                    <button type="submit"
-                                                        class="btn btn-danger !px-3 !py-1.5 !text-[12px]">
-                                                        Delete
-                                                    </button>
-
-                                                </form>
-
-                                            </div>
-                                        </td>
-
-                                    </tr>
+                                </tr>
 
                                 @empty
 
-                                    <tr>
-                                        <td colspan="5" class="text-center py-10 text-[14px] text-slate-400">
-                                            No user accounts found. Click
-                                            <strong>+ Add User</strong> to get started.
-                                        </td>
-                                    </tr>
+                                <tr>
+                                    <td colspan="5" class="text-center py-10 text-[14px] text-slate-400">
+                                        No user accounts found. Click
+                                        <strong>+ Add User</strong> to get started.
+                                    </td>
+                                </tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -320,7 +320,7 @@
 
                 <div class="grid grid-cols-2 gap-3 mb-3">
                     <div>
-                        <label class="field-label">Password</label>
+                        <label class="field-label">Password<span class="text-red-500" aria-hidden="true">*</span></label>
                         <div class="relative">
                             <input name="password" id="add-password" type="password"
                                 placeholder="Temporary password" required minlength="8" oninput="validateAddPasswordConfirmation()" class="field-input pr-10">
@@ -333,7 +333,7 @@
                     </div>
 
                     <div>
-                        <label class="field-label">Confirm Password</label>
+                        <label class="field-label">Confirm Password<span class="text-red-500" aria-hidden="true">*</span></label>
                         <div class="relative">
                             <input name="password_confirmation" id="add-password-confirmation" type="password"
                                 placeholder="Re-enter password" required minlength="8" oninput="validateAddPasswordConfirmation()" class="field-input pr-10">
@@ -453,8 +453,9 @@
                             onchange="updateAdminSpecialPositionCap('add')">
                             <option value="">None</option>
                             @foreach (\App\Models\Designation::orderBy('name')->get() as $d)
-                                <option value="{{ $d->name }}" data-max-hours="{{ $d->day_cap }}">
-                                    {{ $d->name }}</option>
+                            <option value="{{ $d->name }}" data-max-hours="{{ $d->day_cap }}">
+                                {{ $d->name }}
+                            </option>
                             @endforeach
                         </select>
                         <p id="add-special-position-cap" class="mt-1 text-[11px] text-slate-500">No special-position
@@ -503,9 +504,9 @@
                             <select id="add-college" name="college_id" class="field-input">
                                 <option value="">— Select college —</option>
                                 @foreach ($colleges ?? [] as $college)
-                                    <option value="{{ $college->college_id }}">
-                                        {{ $college->college_name }} ({{ $college->college_code }})
-                                    </option>
+                                <option value="{{ $college->college_id }}">
+                                    {{ $college->college_name }} ({{ $college->college_code }})
+                                </option>
                                 @endforeach
                             </select>
                         </div>
@@ -516,9 +517,9 @@
                         <select id="add-department" data-department-select name="dept_id" class="field-input">
                             <option value="">— Select department —</option>
                             @foreach ($departments ?? [] as $dept)
-                                <option value="{{ $dept->dept_id }}" data-college="{{ $dept->dept_college_id }}">
-                                    {{ $dept->dept_name }} ({{ $dept->dept_code }})
-                                </option>
+                            <option value="{{ $dept->dept_id }}" data-college="{{ $dept->dept_college_id }}">
+                                {{ $dept->dept_name }} ({{ $dept->dept_code }})
+                            </option>
                             @endforeach
                         </select>
                     </div>
@@ -610,11 +611,11 @@
                             (minimum 8 characters).</p>
                     </div>
                     <div>
-                        <label class="field-label" for="edit-password-confirmation">Confirm New Password</label>
+                        <label class="field-label" for="edit-password-confirmation">Confirm New Password<span class="text-red-500" aria-hidden="true">*</span></label>
                         <div class="relative">
                             <input id="edit-password-confirmation" name="password_confirmation" type="password"
                                 minlength="8" autocomplete="new-password" placeholder="Re-enter the new password"
-                                class="field-input pr-11">
+                                class="field-input pr-11 required">
                             <button type="button" aria-label="Show password"
                                 class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
                                 onclick="togglePasswordVisibility('edit-password-confirmation', this)">👁</button>
@@ -741,8 +742,9 @@
                             onchange="updateAdminSpecialPositionCap('edit')">
                             <option value="">None</option>
                             @foreach (\App\Models\Designation::orderBy('name')->get() as $d)
-                                <option value="{{ $d->name }}" data-max-hours="{{ $d->day_cap }}">
-                                    {{ $d->name }}</option>
+                            <option value="{{ $d->name }}" data-max-hours="{{ $d->day_cap }}">
+                                {{ $d->name }}
+                            </option>
                             @endforeach
                         </select>
                         <p id="edit-special-position-cap" class="mt-1 text-[11px] text-slate-500">No special-position
@@ -792,9 +794,9 @@
                             <select id="edit-college" name="college_id" class="field-input" required>
                                 <option value="">— Select college —</option>
                                 @foreach ($colleges ?? [] as $college)
-                                    <option value="{{ $college->college_id }}">
-                                        {{ $college->college_name }} ({{ $college->college_code }})
-                                    </option>
+                                <option value="{{ $college->college_id }}">
+                                    {{ $college->college_name }} ({{ $college->college_code }})
+                                </option>
                                 @endforeach
                             </select>
                         </div>
@@ -806,9 +808,9 @@
                             required>
                             <option value="">— Select department —</option>
                             @foreach ($departments ?? [] as $dept)
-                                <option value="{{ $dept->dept_id }}" data-college="{{ $dept->dept_college_id }}">
-                                    {{ $dept->dept_name }} ({{ $dept->dept_code }})
-                                </option>
+                            <option value="{{ $dept->dept_id }}" data-college="{{ $dept->dept_college_id }}">
+                                {{ $dept->dept_name }} ({{ $dept->dept_code }})
+                            </option>
                             @endforeach
                         </select>
                     </div>
@@ -944,11 +946,11 @@
     </div>
 
     @if (session('error') || session('success') || $errors->any())
-        <script>
-            document.addEventListener('DOMContentLoaded', function() {
-                showToast(@json(session('error') ?? (session('success') ?? $errors->first())));
-            });
-        </script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            showToast(@json(session('error') ?? (session('success') ?? $errors->first())));
+        });
+    </script>
     @endif
 
 
@@ -963,7 +965,8 @@
         };
 
         const EDIT_URL_TEMPLATE = @json(route('admin.users.edit', ['id' => '__ID__']));
-        const UPDATE_URL_TEMPLATE = @json(url('admin/users') . '/__ID__');
+        const UPDATE_URL_TEMPLATE = @json(url('admin/users').
+            '/__ID__');
 
         let profileUserId = null;
 
