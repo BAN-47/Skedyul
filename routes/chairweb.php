@@ -81,6 +81,12 @@ Route::middleware(['auth', 'role:department_chair', 'audit.activity'])->prefix('
     Route::put('/subjects/{id}', [ChairSubjectController::class, 'update'])->name('chair.subject.update');
     Route::delete('/subjects/{id}', [ChairSubjectController::class, 'destroy'])->name('chair.subject.destroy');
 
+    // Course References (Fetch from other departments)
+    Route::get('/course-references/colleges', [\App\Http\Controllers\Chair\CourseReferenceController::class, 'getDepartments'])->name('chair.course_references.colleges');
+    Route::get('/course-references/courses/{deptId}', [\App\Http\Controllers\Chair\CourseReferenceController::class, 'getCourses'])->name('chair.course_references.courses');
+    Route::post('/course-references', [\App\Http\Controllers\Chair\CourseReferenceController::class, 'store'])->name('chair.course_references.store');
+    Route::delete('/course-references/{id}', [\App\Http\Controllers\Chair\CourseReferenceController::class, 'destroy'])->name('chair.course_references.destroy');
+
     // Rooms and schedules
     Route::get('/rooms', [ChairRoomController::class, 'index'])->name('chair.rooms');
     Route::post('/rooms', [ChairRoomController::class, 'store'])->name('chair.rooms.store');

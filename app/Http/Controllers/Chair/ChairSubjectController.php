@@ -9,6 +9,7 @@ use App\Models\Faculty;
 use App\Models\Study_Load;
 use App\Models\Course;
 use App\Models\Departments;
+use App\Models\CourseReference;
 use App\Services\CourseDeletionService;
 use App\Models\Section;
 use Illuminate\Http\Request;
@@ -35,32 +36,38 @@ class ChairSubjectController extends Controller
         $programName = $program->dept_name ?? $program->prog_name ?? 'Department';
         $programDeptIds = $this->programDepartmentIds($deptChair);
 
-        // Prefer program-scoped courses. Do NOT also require course_college_id
-        // to match — seeded rows use the program's college, which can differ
-        // from department_chair.dc_college_id.
+        $activeSemOrdinal = (int) session('active_sem_ordinal', 1);
+
+        // Merge referenced courses
+        $referenced = CourseReference::with('course')
+            ->where('dept_id', $programId)
+            ->where('semester', $activeSemOrdinal)
+            ->get();
+
         $subjects = Course::with(['department', 'program'])
             ->where(function ($q) {
                 $q->where('course_is_active', true)
                     ->orWhereNull('course_is_active');
             })
-            ->when($programDeptIds->isNotEmpty(), function ($q) use ($programDeptIds) {
-                $q->whereIn('course_dept_id', $programDeptIds->all());
+            ->where(function ($q) use ($programDeptIds, $referenced) {
+                $q->when($programDeptIds->isNotEmpty(), function ($q) use ($programDeptIds) {
+                    $q->orWhereIn('course_dept_id', $programDeptIds->all());
+                });
+                $q->orWhereIn('course_id', $referenced->pluck('course_id')->all());
             })
             ->orderBy('course_code')
             ->get();
 
         $subjectIds = $subjects->pluck('course_id');
-
-        /*
-         * "Assigned" means a Study_Load exists for the subject (faculty
-         * + section + semester). Plotting day/time/room happens on PBS.
-         */
         $assignedLoads = Study_Load::with('faculty.user')
             ->whereIn('sl_course_id', $subjectIds)
             ->get()
             ->groupBy('sl_course_id');
 
-        $subjects = $subjects->map(function ($subject) use ($assignedLoads) {
+        // Create a map for quick reference lookups
+        $referenceMap = $referenced->keyBy('course_id');
+
+        $subjects = $subjects->map(function ($subject) use ($assignedLoads, $referenceMap) {
             $loads = $assignedLoads->get($subject->course_id, collect());
             $load = $loads->first();
 
@@ -68,6 +75,12 @@ class ChairSubjectController extends Controller
                 ? ($load->faculty->user->usr_name ?? $load->faculty->full_name ?? 'Assigned')
                 : null;
             $subject->hasActiveAssignments = $loads->isNotEmpty();
+            
+            // Add reference info
+            $subject->isReferenced = $referenceMap->has($subject->course_id);
+            if ($subject->isReferenced) {
+                $subject->reference = $referenceMap->get($subject->course_id);
+            }
 
             return $subject;
         });
@@ -145,25 +158,32 @@ class ChairSubjectController extends Controller
         // Plain array for JS — avoid multi-line @json + arrow fn in Blade (parse error)
         // Read year/semester from raw attributes so legacy getAttribute aliases can't hide them.
         $subjectsForJs = $subjects->map(function ($s) {
+            $isReferenced = $s->isReferenced ?? false;
             $attrs = $s->getAttributes();
-            $year  = $attrs['course_year_level'] ?? null;
-            $sem   = $attrs['course_semester'] ?? null;
+            $courseYear  = $attrs['course_year_level'] ?? null;
+            $courseSem   = $attrs['course_semester'] ?? null;
+
+            // For references, use reference's year_level and semester; for owned, use course's
+            $year = $isReferenced ? $s->reference->year_level : $courseYear;
+            $sem  = $isReferenced ? $s->reference->semester : $courseSem;
 
             return [
-                'id'         => $s->subj_id,
-                'code'       => $s->subj_code,
-                'name'       => $s->subj_name,
-                'lec'        => (float) $s->subj_lecture_hours,
-                // Database lab hours are stored as 3 hours per lab unit; the course list shows entered units.
-                'lab'        => (float) $s->subj_lab_hours / 3,
-                'total'      => (float) $s->subj_lecture_hours + ((float) $s->subj_lab_hours / 3),
-                'units'      => (float) ($s->subj_units ?? ((float) $s->subj_lecture_hours + (float) $s->subj_lab_hours)),
+                'id'         => $s->course_id, // Use actual primary key
+                'code'       => $s->course_code,
+                'name'       => $s->course_name,
+                'lec'        => (float) $s->course_lecture_hours,
+                'lab'        => (float) $s->course_lab_hours / 3,
+                'total'      => (float) $s->course_lecture_hours + ((float) $s->course_lab_hours / 3),
+                'units'      => (float) ($s->course_units ?? ((float) $s->course_lecture_hours + (float) $s->course_lab_hours)),
                 'faculty'    => $s->assignedFaculty,
-                'dept_id'    => $s->subj_dept_id,
+                'dept_id'    => $s->course_dept_id,
                 'program_id' => $s->course_dept_id,
                 'has_assignments' => $s->hasActiveAssignments,
-                'year_level' => $year !== null && $year !== '' ? (int) $year : null,
-                'semester'   => $sem !== null && $sem !== '' ? (int) $sem : null,
+                'is_referenced'   => $isReferenced,
+                'reference_id'    => $isReferenced ? $s->reference->id : null,
+                'owner_dept'      => $isReferenced ? ($s->program->dept_name ?? 'Other Dept') : null,
+                'year_level'      => $year !== null && $year !== '' ? (int) $year : null,
+                'semester'        => $sem !== null && $sem !== '' ? (int) $sem : null,
             ];
         })->values()->all();
 

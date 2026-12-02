@@ -37,7 +37,8 @@
                     </div>
                 </div>
 
-                <div class="mb-4 flex justify-end">
+                <div class="mb-4 flex gap-2 justify-end">
+                    <button type="button" onclick="openFetchCourseModal()" class="btn btn-secondary">Get Course</button>
                     <button type="button" onclick="openChairCourseModal()" class="btn btn-primary">+ Add Course</button>
                 </div>
 
@@ -74,37 +75,83 @@
                 </div>
 
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h3 class="mb-3 text-sm font-bold text-slate-700">
+                        My Department Courses
+                        <span id="own-count" class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600"></span>
+                    </h3>
                     <div class="overflow-x-auto">
                         <table class="w-full border-collapse text-left">
                             <thead>
                                 <tr>
-                                    <th
-                                        class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">
-                                        Course Code</th>
-                                    <th
-                                        class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">
-                                        Descriptive Title</th>
-                                    <th
-                                        class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">
-                                        Units</th>
-                                    <th
-                                        class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">
-                                        Lec Units</th>
-                                    <th
-                                        class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">
-                                        Lab Units</th>
-                                    <th
-                                        class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">
-                                        Total (Lec + Lab)</th>
-                                    <th
-                                        class="border-b-2 border-slate-200 px-3 py-2 text-right text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">
-                                        Actions</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Course Code</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Descriptive Title</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Units</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lec Units</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lab Units</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Total (Lec + Lab)</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-right text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody id="subjects-table">
-                                <tr id="subjects-empty-row">
+                            <tbody id="own-subjects-table">
+                                <tr>
                                     <td colspan="7" class="px-3 py-10 text-center text-sm text-slate-400">
                                         Select a year level and semester above to load subjects.
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot id="own-subjects-total"></tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h3 class="mb-3 text-sm font-bold text-slate-700">
+                        Referenced Courses (Shared from other departments)
+                        <span id="ref-count" class="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-600"></span>
+                    </h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-left">
+                            <thead>
+                                <tr>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Course Code</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Descriptive Title</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Owner Dept</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Units</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lec Units</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lab Units</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Total (Lec + Lab)</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-right text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ref-subjects-table">
+                                <tr>
+                                    <td colspan="8" class="px-3 py-10 text-center text-sm text-slate-400">
+                                        Select a year level and semester above to load referenced subjects.
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot id="ref-subjects-total"></tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
+                    <h3 class="mb-3 text-sm font-bold text-slate-700">Combined Total</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-left">
+                            <thead>
+                                <tr>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Scope</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Units</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lec Units</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lab Units</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Total (Lec + Lab)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="combined-total-table">
+                                <tr>
+                                    <td colspan="5" class="px-3 py-6 text-center text-sm text-slate-400">
+                                        No data yet.
                                     </td>
                                 </tr>
                             </tbody>
@@ -199,10 +246,139 @@
         </form>
     </div>
 
+    <div id="fetch-course-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" onclick="if(event.target===this)closeFetchCourseModal()">
+        <form method="POST" action="{{ route('chair.course_references.store') }}" class="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
+            @csrf
+            <h2 class="text-lg font-bold">Fetch Course from Department</h2>
+            <div class="mt-4 grid gap-3">
+                <label class="text-sm font-medium">College
+                    <select id="fetch-college-select" onchange="loadDepartments()" class="field-input mt-1">
+                        <option value="">Select College</option>
+                    </select>
+                </label>
+                <label class="text-sm font-medium">Department
+                    <select id="fetch-dept-select" onchange="loadDeptCourses()" class="field-input mt-1">
+                        <option value="">Select Department</option>
+                    </select>
+                </label>
+                <label class="text-sm font-medium">Course
+                    <input type="text" list="course-list" id="fetch-course-search" placeholder="Search or select course..." class="field-input mt-1">
+                    <datalist id="course-list">
+                    </datalist>
+                    <input type="hidden" name="course_id" id="fetch-course-id">
+                </label>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="text-sm font-medium">Semester
+                        <select name="semester" required class="field-input mt-1">
+                            <option value="1">1st Semester</option>
+                            <option value="2">2nd Semester</option>
+                        </select>
+                    </label>
+                    <label class="text-sm font-medium">Year Level
+                        <select name="year_level" required class="field-input mt-1">
+                            <option value="1">1st Year</option>
+                            <option value="2">2nd Year</option>
+                            <option value="3">3rd Year</option>
+                            <option value="4">4th Year</option>
+                        </select>
+                    </label>
+                </div>
+            </div>
+            <div class="mt-5 flex justify-end gap-2"><button type="button" onclick="closeFetchCourseModal()" class="btn btn-secondary">Cancel</button><button type="submit" class="btn btn-primary">Fetch Course</button></div>
+        </form>
+    </div>
+
     <script>
+        function openFetchCourseModal() {
+            document.getElementById('fetch-course-modal').classList.remove('hidden');
+            document.getElementById('fetch-course-modal').classList.add('flex');
+            fetchColleges();
+        }
+
+        function closeFetchCourseModal() {
+            document.getElementById('fetch-course-modal').classList.add('hidden');
+            document.getElementById('fetch-course-modal').classList.remove('flex');
+        }
+
+        let ALL_COLLEGES = [];
+
+        async function fetchColleges() {
+            try {
+                const res = await fetch("{{ route('chair.course_references.colleges') }}");
+                if (!res.ok) throw new Error('Fetch failed');
+                ALL_COLLEGES = await res.json();
+                const select = document.getElementById('fetch-college-select');
+                if (select) {
+                    select.innerHTML = '<option value="">Select College</option>' + ALL_COLLEGES.map(c => `
+                        <option value="${c.college_id}">${escapeHtml(c.college_name)}</option>
+                    `).join('');
+                }
+            } catch (e) {
+                console.error("Error fetching colleges:", e);
+            }
+        }
+
+        // Fetch colleges immediately when script loads
+        fetchColleges();
+
+        function loadDepartments() {
+            const collegeId = document.getElementById('fetch-college-select').value;
+            const college = ALL_COLLEGES.find(c => c.college_id === collegeId);
+            const select = document.getElementById('fetch-dept-select');
+            if(!select) return;
+            
+            if(!college || !college.programs || college.programs.length === 0) {
+                select.innerHTML = '<option value="">Select Department</option>';
+                return;
+            }
+            select.innerHTML = '<option value="">Select Department</option>' + college.programs.map(d => `
+                <option value="${d.dept_id}">${escapeHtml(d.dept_name)}</option>
+            `).join('');
+            
+            const courseSelect = document.getElementById('fetch-course-select');
+            if (courseSelect) courseSelect.innerHTML = '<option value="">Select Course</option>';
+        }
+
+        let ALL_COURSES = [];
+
+        async function loadDeptCourses() {
+            const deptId = document.getElementById('fetch-dept-select').value;
+            const searchInput = document.getElementById('fetch-course-search');
+            const dataList = document.getElementById('course-list');
+            if(!deptId) return;
+            
+            searchInput.value = 'Loading...';
+            try {
+                const res = await fetch("{{ route('chair.course_references.courses', ['deptId' => 'DUMMY']) }}".replace('DUMMY', deptId));
+                if (!res.ok) throw new Error('Fetch failed');
+                ALL_COURSES = await res.json();
+                searchInput.value = '';
+                searchInput.placeholder = 'Search or select course...';
+                dataList.innerHTML = ALL_COURSES.map(c => 
+                    `<option value="${escapeHtml(c.course_code)} - ${escapeHtml(c.course_name)}" data-id="${c.course_id}"></option>`
+                ).join('');
+            } catch (e) {
+                console.error("Error fetching courses:", e);
+                searchInput.value = 'Error loading courses';
+            }
+        }
+
+        document.getElementById('fetch-course-search').addEventListener('input', function(e) {
+            const val = this.value;
+            const options = document.getElementById('course-list').options;
+            document.getElementById('fetch-course-id').value = '';
+            for(let i=0; i<options.length; i++) {
+                if(options[i].value === val) {
+                    document.getElementById('fetch-course-id').value = options[i].getAttribute('data-id');
+                    break;
+                }
+            }
+        });
+
         const ALL_SUBJECTS = @json($subjectsForJs ?? []);
         const chairCourseUpdateUrl = @json(route('chair.subject.update', ['id' => '__COURSE__']));
         const chairSubjectsUrl = @json(route('chair.subjects'));
+        const chairCourseReferencesUrl = @json(route('chair.course_references.store'));
 
         function updateChairCourseTotals() {
             const lecture = Number(document.getElementById('chair-course-lec')?.value) || 0;
@@ -276,17 +452,17 @@
         function applySubjectFilters() {
             const year = document.getElementById('filter-year').value;
             const sem = document.getElementById('filter-semester').value;
-            const tbody = document.getElementById('subjects-table');
+            const ownTbody = document.getElementById('own-subjects-table');
+            const refTbody = document.getElementById('ref-subjects-table');
+            const combinedTbody = document.getElementById('combined-total-table');
             const hint = document.getElementById('filter-hint');
             const count = document.getElementById('filter-count');
 
             if (!year || !sem) {
-                tbody.innerHTML = `
-                    <tr id="subjects-empty-row">
-                        <td colspan="7" class="px-3 py-10 text-center text-sm text-slate-400">
-                            Select a year level and semester above to load subjects.
-                        </td>
-                    </tr>`;
+                const emptyMsg = `<tr><td colspan="8" class="px-3 py-10 text-center text-sm text-slate-400">Select a year level and semester above.</td></tr>`;
+                ownTbody.innerHTML = emptyMsg;
+                refTbody.innerHTML = emptyMsg;
+                combinedTbody.innerHTML = `<tr><td colspan="5" class="px-3 py-6 text-center text-sm text-slate-400">No data yet.</td></tr>`;
                 hint.classList.remove('hidden');
                 hint.textContent = 'Select year and semester to view subjects';
                 count.classList.add('hidden');
@@ -297,68 +473,95 @@
                 String(s.year_level) === String(year) && String(s.semester) === String(sem)
             );
 
+            const ownList = list.filter(s => !s.is_referenced);
+            const refList = list.filter(s => s.is_referenced);
+
             const yearLabel = document.getElementById('filter-year').selectedOptions[0]?.text || year;
             const semLabel = document.getElementById('filter-semester').selectedOptions[0]?.text || sem;
-
-            if (list.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="7" class="px-3 py-10 text-center text-sm text-slate-400">
-                            No subjects for this year and semester.
-                        </td>
-                    </tr>`;
-                hint.classList.add('hidden');
-                count.classList.remove('hidden');
-                count.textContent = '0 subjects';
-                return;
-            }
-
-            const totalUnits = list.reduce((a, s) => a + Number(s.units || 0), 0);
-            const totalLec = list.reduce((a, s) => a + Number(s.lec || 0), 0);
-            const totalLab = list.reduce((a, s) => a + Number(s.lab || 0), 0);
-            const totalHours = list.reduce((a, s) => a + Number(s.total || 0), 0);
 
             hint.classList.remove('hidden');
             hint.textContent = `${yearLabel} · ${semLabel}`;
             count.classList.remove('hidden');
-            count.textContent = `${list.length} subject${list.length === 1 ? '' : 's'}`;
+            count.textContent = `${list.length} total subjects`;
 
-            tbody.innerHTML = list.map(s => `
-                <tr class="hover:bg-slate-50">
-                    <td class="border-b border-slate-100 px-3 py-3 text-sm font-mono font-bold text-slate-900">${escapeHtml(s.code)}</td>
-                    <td class="border-b border-slate-100 px-3 py-3 text-sm font-bold text-slate-900">${escapeHtml(s.name)}</td>
-                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${s.units}</td>
-                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${s.lec}</td>
-                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${s.lab}</td>
-                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${s.total}</td>
-                    <td class="border-b border-slate-100 px-3 py-3 text-right">
-                        <div class="flex justify-end gap-2">
-                            <button type="button" title="Edit course" aria-label="Edit course"
-                                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-blue-200 text-base hover:bg-blue-50"
-                                data-id="${escapeHtml(s.id)}" data-program="${escapeHtml(s.program_id)}"
-                                data-code="${escapeHtml(s.code)}" data-name="${escapeHtml(s.name)}"
-                                data-units="${escapeHtml(s.units)}" data-lecture="${escapeHtml(s.lec)}"
-                                data-lab="${escapeHtml(s.lab)}" data-year="${escapeHtml(s.year_level)}"
-                                data-semester="${escapeHtml(s.semester)}" onclick="openChairCourseEdit(this)">✏️</button>
-                            <form method="POST" action="${chairSubjectsUrl}/${encodeURIComponent(s.id)}"
-                                onsubmit="return confirm('Permanently delete this course? This cannot be undone.')">
-                                <input type="hidden" name="_token" value="{{ csrf_token() }}">
-                                <input type="hidden" name="_method" value="DELETE">
-                                <button type="submit" title="Delete course" aria-label="Delete course"
-                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 text-base hover:bg-rose-50">🗑️</button>
-                            </form>
-                        </div>
-                    </td>
+            document.getElementById('own-count').textContent = `${ownList.length}`;
+            document.getElementById('ref-count').textContent = `${refList.length}`;
+
+            const renderRows = (items, isRef) => {
+                if (items.length === 0) return `<tr><td colspan="${isRef ? 8 : 7}" class="px-3 py-10 text-center text-sm text-slate-400">No subjects found.</td></tr>`;
+                return items.map(s => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="border-b border-slate-100 px-3 py-3 text-sm font-mono font-bold text-slate-900">${escapeHtml(s.code)}</td>
+                        <td class="border-b border-slate-100 px-3 py-3 text-sm font-bold text-slate-900">${escapeHtml(s.name)}</td>
+                        ${isRef ? `<td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${escapeHtml(s.owner_dept)}</td>` : ''}
+                        <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${s.units}</td>
+                        <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${s.lec}</td>
+                        <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${s.lab}</td>
+                        <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${s.total}</td>
+                        <td class="border-b border-slate-100 px-3 py-3 text-right">
+                            <div class="flex justify-end gap-2">
+                                ${s.is_referenced ? `
+                                    <form method="POST" action="${chairCourseReferencesUrl}/${encodeURIComponent(s.reference_id)}" onsubmit="return confirm('Remove reference?')">
+                                        <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="_method" value="DELETE">
+                                        <button type="submit" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-amber-200 text-base hover:bg-amber-50">↩️</button>
+                                    </form>
+                                ` : `
+                                    <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-blue-200 text-base hover:bg-blue-50"
+                                        data-id="${escapeHtml(s.id)}" data-program="${escapeHtml(s.program_id)}"
+                                        data-code="${escapeHtml(s.code)}" data-name="${escapeHtml(s.name)}"
+                                        data-units="${escapeHtml(s.units)}" data-lecture="${escapeHtml(s.lec)}"
+                                        data-lab="${escapeHtml(s.lab)}" data-year="${escapeHtml(s.year_level)}"
+                                        data-semester="${escapeHtml(s.semester)}" onclick="openChairCourseEdit(this)">✏️</button>
+                                    <form method="POST" action="${chairSubjectsUrl}/${encodeURIComponent(s.id)}" onsubmit="return confirm('Delete course?')">
+                                        <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="_method" value="DELETE">
+                                        <button type="submit" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 text-base hover:bg-rose-50">🗑️</button>
+                                    </form>
+                                `}
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            };
+
+            const calcTotals = (items) => ({
+                units: items.reduce((a, s) => a + Number(s.units || 0), 0),
+                lec: items.reduce((a, s) => a + Number(s.lec || 0), 0),
+                lab: items.reduce((a, s) => a + Number(s.lab || 0), 0),
+                total: items.reduce((a, s) => a + Number(s.total || 0), 0)
+            });
+
+            const ownTotals = calcTotals(ownList);
+            const refTotals = calcTotals(refList);
+            const combinedTotals = calcTotals(list);
+
+            ownTbody.innerHTML = renderRows(ownList, false);
+            refTbody.innerHTML = renderRows(refList, true);
+
+            combinedTbody.innerHTML = `
+                <tr class="bg-white">
+                    <td class="border-b border-slate-100 px-3 py-3 text-sm font-bold text-slate-600">My Department</td>
+                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${ownTotals.units}</td>
+                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${ownTotals.lec}</td>
+                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${ownTotals.lab}</td>
+                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${ownTotals.total}</td>
                 </tr>
-            `).join('') + `
-                <tr class="bg-slate-50/80">
-                    <td colspan="2" class="px-3 py-2.5 text-[12px] font-bold text-slate-600">Total</td>
-                    <td class="px-3 py-2.5 text-[12px] font-bold text-slate-700">${totalUnits}</td>
-                    <td class="px-3 py-2.5 text-[12px] font-bold text-slate-700">${totalLec}</td>
-                    <td class="px-3 py-2.5 text-[12px] font-bold text-slate-700">${totalLab}</td>
-                    <td class="px-3 py-2.5 text-[12px] font-bold text-slate-700">${totalHours}</td>
-                    <td></td>
-                </tr>`;
+                <tr class="bg-white">
+                    <td class="border-b border-slate-100 px-3 py-3 text-sm font-bold text-slate-600">Referenced</td>
+                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${refTotals.units}</td>
+                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${refTotals.lec}</td>
+                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${refTotals.lab}</td>
+                    <td class="border-b border-slate-100 px-3 py-3 text-sm text-slate-600">${refTotals.total}</td>
+                </tr>
+                <tr class="bg-slate-100 font-bold">
+                    <td class="px-3 py-3 text-sm text-slate-900">GRAND TOTAL</td>
+                    <td class="px-3 py-3 text-sm text-slate-900">${combinedTotals.units}</td>
+                    <td class="px-3 py-3 text-sm text-slate-900">${combinedTotals.lec}</td>
+                    <td class="px-3 py-3 text-sm text-slate-900">${combinedTotals.lab}</td>
+                    <td class="px-3 py-3 text-sm text-slate-900">${combinedTotals.total}</td>
+                </tr>
+            `;
         }
     </script>
 </body>
