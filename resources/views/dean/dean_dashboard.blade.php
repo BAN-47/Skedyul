@@ -115,24 +115,42 @@
                 <div class="card mt-4 border border-rose-100">
                     <div class="card-header">
                         <div>
-                            <div class="card-title">Recorded Workload Overrides</div>
-                            <div class="card-sub">{{ $workloadOverrideCount ?? 0 }} approved exception{{ ($workloadOverrideCount ?? 0) === 1 ? '' : 's' }} this semester · showing the latest 10 across your college</div>
+                            <div class="card-title">Active Workload Overrides</div>
+                            <div class="card-sub">{{ $workloadOverrideCount ?? 0 }} approved exception{{ ($workloadOverrideCount ?? 0) === 1 ? '' : 's' }} currently above workload limits · showing the latest 10 across your college</div>
                         </div>
                     </div>
                     <div class="space-y-3">
                         @forelse($workloadOverrides ?? [] as $override)
-                            <article class="rounded-xl border border-rose-100 bg-rose-50/60 p-3">
+                            @php
+                                $overrideHours = $overrideFacultyHours[(string) $override->wlo_id] ?? ['day' => 0, 'evening' => 0, 'hours' => 0, 'cap' => 0];
+                                $overrideName = trim(($override->faculty?->fac_first_name ?? '') . ' ' . ($override->faculty?->fac_last_name ?? '')) ?: 'Faculty member';
+                            @endphp
+                            <article class="rounded-xl border border-rose-100 bg-rose-50/60 p-3 transition hover:border-rose-200 hover:bg-rose-100/70">
                                 <div class="flex flex-wrap items-start justify-between gap-2">
                                     <div>
                                         <div class="font-semibold text-slate-800">
-                                            {{ trim(($override->faculty?->fac_first_name ?? '') . ' ' . ($override->faculty?->fac_last_name ?? '')) ?: 'Faculty member' }}
+                                            {{ $overrideName }}
                                             <span class="font-normal text-slate-500">· {{ $override->course?->course_code ?? 'Course' }} · {{ $override->section?->sec_name ?? 'Section not set' }}</span>
                                         </div>
                                         <div class="mt-1 text-xs font-semibold text-rose-800">
-                                            {{ $override->wlo_hours_after + 0 }} / {{ $override->wlo_cap_hours + 0 }} teaching hours · {{ $override->wlo_designation ?: ucfirst($override->wlo_shift) }}
+                                            {{ $overrideHours['hours'] }} / {{ $overrideHours['cap'] }} teaching hours · {{ $override->wlo_designation ?: ucfirst($override->wlo_shift) }}
                                         </div>
                                     </div>
-                                    <span class="text-xs text-slate-500">{{ $override->created_at?->format('M j, Y') }}</span>
+                                    <div class="flex items-center gap-3">
+                                        <span class="text-xs text-slate-500">{{ $override->created_at?->format('M j, Y') }}</span>
+                                        @if ($override->faculty)
+                                            <button type="button"
+                                                data-faculty-id="{{ $override->faculty->fac_id }}"
+                                                data-faculty-name="{{ $overrideName }}"
+                                                data-faculty-role="{{ $override->faculty->fac_rank ?? 'Faculty' }} · {{ $override->faculty->program?->dept_code ?? 'Department' }}"
+                                                data-day-hours="{{ $overrideHours['day'] }}"
+                                                data-evening-hours="{{ $overrideHours['evening'] }}"
+                                                onclick="openDeanTimetable(this)"
+                                                class="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-700 transition hover:border-rose-300 hover:bg-rose-50">
+                                                View Timetable
+                                            </button>
+                                        @endif
+                                    </div>
                                 </div>
                                 <p class="mt-2 text-sm text-slate-700">{{ $override->wlo_reason }}</p>
                                 <div class="mt-1 text-xs text-slate-500">Approved by {{ $override->approvedBy?->usr_name ?? 'Unknown' }}</div>
@@ -154,8 +172,6 @@
                         <span class="rounded-full bg-blue-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-blue-700">College-wide</span>
                     </div>
                     @php
-                        $leaderDayMax = max(1, $topFaculty->max('day_hours'));
-                        $leaderEveningMax = max(1, $topFaculty->max('evening_hours'));
                     @endphp
                     <div class="grid grid-cols-1 gap-3 pb-1 md:grid-cols-3">
                         @forelse($topFaculty ?? [] as $index => $leader)
@@ -167,8 +183,8 @@
                                 ][$index] ?? ['border' => 'border-blue-200', 'badge' => 'bg-blue-50 text-blue-700', 'label' => '#' . ($index + 1)];
                                 $leaderInitials = collect(preg_split('/\s+/', trim($leader['name'])))
                                     ->filter()->take(2)->map(fn($part) => strtoupper(substr($part, 0, 1)))->implode('');
-                                $leaderDayPercent = min(100, round(($leader['day_hours'] / $leaderDayMax) * 100));
-                                $leaderEveningPercent = min(100, round(($leader['evening_hours'] / $leaderEveningMax) * 100));
+                                $leaderDayPercent = min(100, round(($leader['day_hours'] / max(1, $leader['day_max_hours'])) * 100));
+                                $leaderEveningPercent = min(100, round(($leader['evening_hours'] / max(1, $leader['evening_max_hours'])) * 100));
                             @endphp
                             <div class="rounded-xl border-2 {{ $leaderStyles['border'] }} bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                                 <div class="flex items-center gap-3">
@@ -185,11 +201,11 @@
                                 </div>
                                 <div class="mt-3 space-y-2">
                                     <div>
-                                        <div class="mb-1 flex justify-between text-[10px] font-semibold"><span class="text-emerald-700">Day</span><span>{{ number_format($leader['day_hours'], 1) }}h</span></div>
+                                        <div class="mb-1 flex justify-between text-[10px] font-semibold"><span class="text-emerald-700">Day</span><span>{{ number_format($leader['day_hours'], 1) }}h / {{ number_format($leader['day_max_hours'], 0) }}h</span></div>
                                         <div class="h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-emerald-500" style="width:{{ $leaderDayPercent }}%"></div></div>
                                     </div>
                                     <div>
-                                        <div class="mb-1 flex justify-between text-[10px] font-semibold"><span class="text-indigo-700">Evening</span><span>{{ number_format($leader['evening_hours'], 1) }}h</span></div>
+                                        <div class="mb-1 flex justify-between text-[10px] font-semibold"><span class="text-indigo-700">Evening</span><span>{{ number_format($leader['evening_hours'], 1) }}h / {{ number_format($leader['evening_max_hours'], 0) }}h</span></div>
                                         <div class="h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-indigo-500" style="width:{{ $leaderEveningPercent }}%"></div></div>
                                     </div>
                                 </div>

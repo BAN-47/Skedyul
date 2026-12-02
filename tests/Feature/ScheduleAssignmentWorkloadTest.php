@@ -31,6 +31,7 @@ class ScheduleAssignmentWorkloadTest extends TestCase
             $table->uuid('sl_course_id');
             $table->string('sl_shift');
             $table->uuid('sl_sem_id');
+            $table->uuid('sl_sec_id')->nullable();
         });
         Schema::create('designations', function (Blueprint $table) {
             $table->uuid('id')->primary();
@@ -196,6 +197,99 @@ class ScheduleAssignmentWorkloadTest extends TestCase
         $this->assertSame(20.0, (float) DB::table('workload_overrides')->value('wlo_hours_after'));
         $this->assertSame(16.0, (float) DB::table('workload_overrides')->value('wlo_cap_hours'));
         $this->assertSame('Department coverage approved.', DB::table('workload_overrides')->value('wlo_reason'));
+    }
+
+    public function test_resolved_workload_override_is_removed_but_active_overage_is_kept(): void
+    {
+        Schema::create('faculty', function (Blueprint $table) {
+            $table->uuid('fac_id')->primary();
+            $table->string('fac_employment_type');
+            $table->string('fac_special_position')->nullable();
+        });
+        Schema::create('section', function (Blueprint $table) {
+            $table->uuid('sec_id')->primary();
+            $table->boolean('sec_is_evening')->default(false);
+        });
+        Schema::create('schedule', function (Blueprint $table) {
+            $table->uuid('sch_id')->primary();
+            $table->uuid('sch_load_id');
+            $table->boolean('sch_is_active')->default(true);
+            $table->time('sch_start_time');
+            $table->time('sch_end_time');
+        });
+        Schema::create('workload_overrides', function (Blueprint $table) {
+            $table->uuid('wlo_id')->primary();
+            $table->uuid('wlo_load_id')->unique();
+            $table->uuid('wlo_fac_id');
+            $table->uuid('wlo_semester_id');
+            $table->string('wlo_shift');
+        });
+        DB::table('designations')->insert([
+            'id' => (string) Str::uuid(),
+            'name' => 'PERG Chair',
+            'day_cap' => 16,
+            'evening_cap' => 30,
+        ]);
+
+        $facultyId = (string) Str::uuid();
+        $semesterId = (string) Str::uuid();
+        $sectionId = (string) Str::uuid();
+        $loadId = (string) Str::uuid();
+        DB::table('faculty')->insert([
+            'fac_id' => $facultyId,
+            'fac_employment_type' => 'full_time',
+            'fac_special_position' => 'PERG Chair',
+        ]);
+        DB::table('section')->insert(['sec_id' => $sectionId, 'sec_is_evening' => false]);
+        DB::table('study_load')->insert([
+            'sl_id' => $loadId,
+            'sl_fac_id' => $facultyId,
+            'sl_course_id' => (string) Str::uuid(),
+            'sl_shift' => 'day',
+            'sl_sem_id' => $semesterId,
+            'sl_sec_id' => $sectionId,
+        ]);
+        foreach ([['07:00', '15:00'], ['15:00', '23:00']] as [$start, $end]) {
+            DB::table('schedule')->insert([
+                'sch_id' => (string) Str::uuid(),
+                'sch_load_id' => $loadId,
+                'sch_is_active' => true,
+                'sch_start_time' => $start,
+                'sch_end_time' => $end,
+            ]);
+        }
+        $overrideId = (string) Str::uuid();
+        DB::table('workload_overrides')->insert([
+            'wlo_id' => $overrideId,
+            'wlo_load_id' => $loadId,
+            'wlo_fac_id' => $facultyId,
+            'wlo_semester_id' => $semesterId,
+            'wlo_shift' => 'day',
+        ]);
+
+        $scheduler = app(ScheduleAssignmentService::class);
+        $pruneOverrides = new \ReflectionMethod(ScheduleAssignmentService::class, 'pruneResolvedWorkloadOverrides');
+        $pruneOverrides->setAccessible(true);
+        $pruneOverrides->invoke($scheduler, $facultyId, $semesterId);
+        $this->assertDatabaseMissing('workload_overrides', ['wlo_id' => $overrideId]);
+
+        DB::table('schedule')->insert([
+            'sch_id' => (string) Str::uuid(),
+            'sch_load_id' => $loadId,
+            'sch_is_active' => true,
+            'sch_start_time' => '22:00',
+            'sch_end_time' => '23:00',
+        ]);
+        $activeOverrideId = (string) Str::uuid();
+        DB::table('workload_overrides')->insert([
+            'wlo_id' => $activeOverrideId,
+            'wlo_load_id' => $loadId,
+            'wlo_fac_id' => $facultyId,
+            'wlo_semester_id' => $semesterId,
+            'wlo_shift' => 'day',
+        ]);
+        $pruneOverrides->invoke($scheduler, $facultyId, $semesterId);
+        $this->assertDatabaseHas('workload_overrides', ['wlo_id' => $activeOverrideId]);
     }
 
     public function test_evening_section_meetings_use_evening_load_even_in_day_time_slots(): void

@@ -15,6 +15,7 @@ use App\Models\WorkloadOverride;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 /**
@@ -714,7 +715,13 @@ class ScheduleAssignmentService
             Schedule::whereIn('sch_id', $schedulesToDelete->pluck('sch_id'))->delete();
 
             // Keep a study load while it still has schedules on another day.
-            Study_Load::whereIn('sl_id', $loadIds)->whereDoesntHave('schedules')->delete();
+            $emptyLoadIds = Study_Load::whereIn('sl_id', $loadIds)->whereDoesntHave('schedules')->pluck('sl_id');
+            Study_Load::whereIn('sl_id', $emptyLoadIds)->delete();
+
+            // Overrides tied to a study load that no longer has any schedule are stale, drop them.
+            if ($emptyLoadIds->isNotEmpty()) {
+                WorkloadOverride::whereIn('wlo_load_id', $emptyLoadIds)->delete();
+            }
             if (!app(UnassignedFacultyService::class)->isPlaceholder($facultyId)) {
                 $this->syncWorkload($facultyId, $semesterId);
             }
@@ -996,7 +1003,79 @@ class ScheduleAssignmentService
         $workload->wl_total_hours = $totalHours;
         $workload->wl_type = $workload->wl_type ?? 'regular';
         $workload->save();
+        $this->pruneResolvedWorkloadOverrides($facultyId, $semesterId);
         return $totalHours;
+    }
+
+    private function pruneResolvedWorkloadOverrides(string $facultyId, string $semesterId): void
+    {
+        if (!Schema::hasTable('workload_overrides')) {
+            return;
+        }
+
+        $overrides = WorkloadOverride::where('wlo_fac_id', $facultyId)
+            ->where('wlo_semester_id', $semesterId)
+            ->get();
+        if ($overrides->isEmpty()) {
+            return;
+        }
+
+        $faculty = Faculty::find($facultyId);
+        if (!$faculty) {
+            WorkloadOverride::whereIn('wlo_id', $overrides->pluck('wlo_id'))->delete();
+            return;
+        }
+
+        $loads = Study_Load::with(['schedules', 'section'])
+            ->where('sl_fac_id', $facultyId)
+            ->where('sl_sem_id', $semesterId)
+            ->get();
+        $activeLoadIds = $loads
+            ->filter(fn ($load) => $load->schedules->contains(
+                fn ($schedule) => (bool) $schedule->sch_is_active
+            ))
+            ->pluck('sl_id')
+            ->map(fn ($id) => (string) $id)
+            ->all();
+        $shiftForLoad = fn ($load) => $load->section?->sec_is_evening
+            ? 'evening'
+            : ($load->sl_shift ?: 'day');
+        $dayHours = self::scheduledHoursForLoads(
+            $loads->filter(fn ($load) => $shiftForLoad($load) === 'day')
+        );
+        $eveningHours = self::scheduledHoursForLoads(
+            $loads->filter(fn ($load) => $shiftForLoad($load) === 'evening')
+        );
+        $partTimeHours = $dayHours + $eveningHours;
+        $dayCap = self::facultyMaxHours($faculty, 'day');
+        $eveningCap = self::facultyMaxHours($faculty, 'evening');
+
+        $resolvedOverrideIds = $overrides->filter(function ($override) use (
+            $faculty,
+            $activeLoadIds,
+            $partTimeHours,
+            $dayHours,
+            $eveningHours,
+            $dayCap,
+            $eveningCap
+        ) {
+            if (!in_array((string) $override->wlo_load_id, $activeLoadIds, true)) {
+                return true;
+            }
+
+            if ($faculty->fac_employment_type === 'part_time') {
+                return $partTimeHours <= self::PART_TIME_MAX_HOURS;
+            }
+
+            $shift = strtolower((string) $override->wlo_shift) === 'evening' ? 'evening' : 'day';
+            $hours = $shift === 'evening' ? $eveningHours : $dayHours;
+            $cap = $shift === 'evening' ? $eveningCap : $dayCap;
+            return $hours <= $cap;
+        })->pluck('wlo_id');
+
+        if ($resolvedOverrideIds->isNotEmpty()) {
+            WorkloadOverride::whereIn('wlo_id', $resolvedOverrideIds)->delete();
+        }
     }
 
     /**

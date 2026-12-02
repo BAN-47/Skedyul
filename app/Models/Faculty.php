@@ -1,4 +1,5 @@
-<?php 
+<?php
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -20,7 +21,7 @@ class Faculty extends Model
         'fac_prog_id' => 'fac_dept_id',
     ];
 
-       protected $fillable = [
+    protected $fillable = [
         'fac_usr_id',
 
         // Department / Program
@@ -34,16 +35,12 @@ class Faculty extends Model
         'fac_last_name',
         'fac_suffix',
         'fac_employee_id',
+        'fac_phone_number',
+        'fac_address',
         'fac_gender',
         'fac_civil_status',
         'fac_dob',
         'fac_nationality',
-
-        // Contact Information
-        'fac_phone_number',
-        'fac_address',
-
-        // Faculty-only information
         'fac_employment_type',
         'fac_rank',
         'fac_special_position',
