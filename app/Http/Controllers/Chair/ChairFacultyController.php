@@ -123,7 +123,7 @@ class ChairFacultyController extends Controller
 
         $facultyStats = [
             'total'            => $facultyLoad->count(),
-            'scheduled_hours'  => $facultyLoad->sum('total_hours'),
+            'near_limit_day'   => $facultyLoad->where('day.near_limit', true)->count(),
             'attention'        => $facultyLoad->whereIn('status', ['Near Limit', 'Over Limit'])->count(),
             'over_limit'       => $facultyLoad->where('status', 'Over Limit')->count(),
             'workload_overrides' => $facultyLoad->sum('workload_override_count'),
@@ -615,6 +615,8 @@ class ChairFacultyController extends Controller
                     'status_label'   => $statusLabel,
                     'status_badge'   => $statusBadge,
                     'subjects'       => $subjectCodes !== '' ? $subjectCodes : '—',
+                    // Near the cap (within buffer) but not yet over it.
+                    'near_limit'     => in_array($statusLabel, ['Near Max', 'Full'], true),
                 ]];
             });
 

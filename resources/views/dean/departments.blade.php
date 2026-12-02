@@ -590,24 +590,44 @@
                                 <label class="text-sm font-medium">Email <span class="text-red-500">*</span><input name="usr_email" value="{{ old('_faculty_form') === 'add' ? old('usr_email') : '' }}" type="email" required maxlength="255" class="field-input mt-1"></label>
                                 <label class="text-sm font-medium">Temporary password <span class="text-red-500">*</span><div class="mt-1 flex gap-2"><input id="dean-add-password" name="password" type="password" required minlength="8" class="field-input flex-1"><button type="button" class="topbar-btn btn-secondary" onclick="toggleDeanPassword('dean-add-password', this)" id="dean-add-password-toggle">Show</button></div></label>
                                 <label class="text-sm font-medium">Confirm password <span class="text-red-500">*</span><input name="password_confirmation" type="password" required minlength="8" class="field-input mt-1"></label>
-                                <label class="text-sm font-medium">Employee ID<input name="usr_employee_id" value="{{ old('_faculty_form') === 'add' ? old('usr_employee_id') : '' }}" maxlength="255" class="field-input mt-1"></label>
+                                <label class="text-sm font-medium">Employee ID <span class="text-red-500">*</span><input name="usr_employee_id" value="{{ old('_faculty_form') === 'add' ? old('usr_employee_id') : '' }}" required maxlength="255" class="field-input mt-1"></label>
                                 <label class="text-sm font-medium">Rank / Title <span class="text-red-500">*</span><select name="usr_rank_title" required class="field-input mt-1">
                                         <option value="">Select rank</option>
 @foreach (['Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
 <option value="{{ $rank }}">{{ $rank }}</option>
  @endforeach
                                         </select></label>
-                                         <label class="text-sm font-medium">Special Position<select
-                                         name="special_position" class="field-input mt-1">
-                                         <option value="">None</option>
-                                         @foreach (\App\Models\Designation::orderBy('name')->get() as $d)
-                                         <option
-                                         value="{{ $d->name }}">{{ $d->name }}</option>
-                                     @endforeach
-                                     </select></label>
-                                     <label class="text-sm font-medium sm:col-span-2">Address<input name="role_address"
-                                     value="{{ old('_faculty_form') === 'add' ? old('role_address') : '' }}"
-                                     maxlength="255" class="field-input mt-1"></label>
+                                <label class="text-sm font-medium">Employment <span class="text-red-500">*</span><select name="employment_type" required class="field-input mt-1">
+                                        <option value="full_time">Full-time</option>
+                                        <option value="part_time">Part-time</option>
+                                        </select></label>
+                                <label class="text-sm font-medium">Designation<select name="special_position" class="field-input mt-1">
+                                        <option value="">None</option>
+                                        @foreach (\App\Models\Designation::orderBy('name')->get() as $d)
+                                        <option value="{{ $d->name }}">{{ $d->name }}</option>
+                                        @endforeach
+                                        </select></label>
+                                <div class="sm:col-span-2">
+                                    <label class="text-sm font-medium">Phone Number <span class="text-red-500">*</span></label>
+                                    <div class="mt-1 flex gap-2">
+                                        <select id="dean-add-phone-code" class="field-input w-32 shrink-0" aria-label="Phone country code">
+                                            <option value="+63" selected>PH +63</option>
+                                            <option value="+1">US +1</option>
+                                            <option value="+44">UK +44</option>
+                                            <option value="+81">JP +81</option>
+                                            <option value="+82">KR +82</option>
+                                            <option value="+65">SG +65</option>
+                                            <option value="+60">MY +60</option>
+                                            <option value="+62">ID +62</option>
+                                        </select>
+                                        <input id="dean-add-phone-local" type="tel" inputmode="numeric" maxlength="10" required placeholder="9123456789" oninput="this.value = this.value.replace(/\D/g,'')" class="field-input min-w-0 flex-1">
+                                        <input id="dean-add-phone-full" name="role_phone_number" type="hidden">
+                                    </div>
+                                    <p class="mt-1 text-xs text-slate-400">Country code replaces the leading 0. Enter digits only.</p>
+                                </div>
+                                <label class="text-sm font-medium sm:col-span-2">Address
+                                    <input name="role_address" value="{{ old('_faculty_form') === 'add' ? old('role_address') : '' }}" maxlength="255" class="field-input mt-1">
+                                </label>
                                      </div>
                                     <div class="mt-5 flex justify-end gap-2"><button type="button"
                                     class="topbar-btn btn-secondary"
@@ -827,6 +847,15 @@
                             field.type = field.type === 'password' ? 'text' : 'password';
                             button.textContent = field.type === 'password' ? 'Show' : 'Hide';
                         }
+                        document.querySelectorAll('[data-faculty-form="add"]').forEach((form) => {
+                            form.addEventListener('submit', () => {
+                                const code = document.getElementById('dean-add-phone-code')?.value ?? '';
+                                const local = (document.getElementById('dean-add-phone-local')?.value ?? '')
+                                    .replace(/\D/g, '').replace(/^0/, '');
+                                const full = document.getElementById('dean-add-phone-full');
+                                if (full) full.value = local ? `${code}${local}` : '';
+                            });
+                        });
                         document.getElementById('edit-faculty-form')?.addEventListener('submit', () => {
                             const code = document.getElementById('dean-edit-phone-code').value;
                             const local = document.getElementById('dean-edit-phone-local').value.replace(/\D/g, '').replace(/^0/,

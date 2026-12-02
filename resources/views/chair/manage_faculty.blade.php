@@ -100,9 +100,9 @@
                     <article class="stat-card">
                         <div class="stat-card-bar bg-cyan-600"></div>
                         <div class="stat-icon">🕒</div>
-                        <div class="stat-label">Scheduled Hours</div>
-                        <div class="stat-value">{{ number_format($facultyStats['scheduled_hours'], 1) }}h</div>
-                        <div class="stat-sub">Selected teaching term</div>
+                        <div class="stat-label">Near Limit (Day)</div>
+                        <div class="stat-value">{{ $facultyStats['near_limit_day'] }}</div>
+                        <div class="stat-sub">Faculty nearing day shift cap</div>
                     </article>
                 </div>
 

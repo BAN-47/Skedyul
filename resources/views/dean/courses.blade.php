@@ -42,6 +42,7 @@
                         </div>
                     @else
                         <div class="flex justify-end gap-2 mb-4">
+                            <button type="button" onclick="openAddCourseModal()" class="btn btn-primary">+ Add Course</button>
                             <button type="button" onclick="openFetchCourseModal()" class="btn btn-secondary">Fetch Course</button>
                         </div>
                         <form method="GET" action="{{ route('dean.courses') }}"
@@ -192,6 +193,68 @@
         </main>
     </div>
 
+    <div id="dean-add-course-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" onclick="if(event.target===this)closeAddCourseModal()">
+        <form method="POST" action="{{ route('dean.courses.store') }}" class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl" onclick="event.stopPropagation()">
+            @csrf
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold">Add Course</h2>
+                    <p class="mt-1 text-sm text-slate-500">This course will be added to the selected program.</p>
+                </div>
+                <button type="button" class="btn btn-secondary shrink-0" onclick="closeAddCourseModal()">Close</button>
+            </div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <label class="text-sm font-medium">Program<span class="text-red-500" aria-hidden="true">*</span>
+                    <select name="course_dept_id" required class="field-input mt-1">
+                        <option value="">Select program</option>
+                        @foreach ($programs as $program)
+                            <option value="{{ $program->dept_id }}">{{ $program->dept_name }}{{ $program->dept_code ? ' (' . $program->dept_code . ')' : '' }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="text-sm font-medium">Course code<span class="text-red-500" aria-hidden="true">*</span>
+                    <input name="course_code" value="{{ old('course_code') }}" maxlength="50" required placeholder="e.g. CC 111" class="field-input mt-1">
+                </label>
+                <label class="text-sm font-medium">Course title<span class="text-red-500" aria-hidden="true">*</span>
+                    <input name="course_name" value="{{ old('course_name') }}" maxlength="255" required placeholder="Course descriptive title" class="field-input mt-1">
+                </label>
+                <label class="text-sm font-medium">Year level
+                    <select name="course_year_level" class="field-input mt-1">
+                        <option value="">Select year</option>
+                        @foreach ($yearLevels as $value => $label)
+                            <option value="{{ $value }}" @selected(old('course_year_level') == $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="text-sm font-medium">Semester
+                    <select name="course_semester" class="field-input mt-1">
+                        <option value="">Select semester</option>
+                        <option value="1" @selected(old('course_semester') == 1)>1st Semester</option>
+                        <option value="2" @selected(old('course_semester') == 2)>2nd Semester</option>
+                    </select>
+                </label>
+                <label class="text-sm font-medium">Course units<span class="text-red-500" aria-hidden="true">*</span>
+                    <input name="course_units" value="{{ old('course_units', 0) }}" type="number" min="0" step="0.5" required class="field-input mt-1">
+                </label>
+                <label class="text-sm font-medium">Lecture units<span class="text-red-500" aria-hidden="true">*</span>
+                    <input id="dean-course-lec" name="lecture_units" value="{{ old('lecture_units', 0) }}" type="number" min="0" max="12" step="0.5" required oninput="updateDeanCourseTotals()" class="field-input mt-1">
+                    <span class="mt-1 block text-xs text-slate-400">1 lecture unit = 1 teaching hour</span>
+                </label>
+                <label class="text-sm font-medium">Lab units<span class="text-red-500" aria-hidden="true">*</span>
+                    <input id="dean-course-lab" name="lab_units" value="{{ old('lab_units', 0) }}" type="number" min="0" max="4" step="0.5" required oninput="updateDeanCourseTotals()" class="field-input mt-1">
+                    <span class="mt-1 block text-xs text-slate-400">Workload counts 1 lab unit as 3 teaching hours</span>
+                </label>
+                <label class="text-sm font-medium">Total (lecture + lab units)
+                    <input id="dean-course-total" type="number" value="0" readonly class="field-input mt-1 bg-slate-50">
+                </label>
+            </div>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" onclick="closeAddCourseModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Course</button>
+            </div>
+        </form>
+    </div>
+
     <div id="dean-fetch-course-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" onclick="if(event.target===this)closeFetchCourseModal()">
         <form method="POST" action="{{ route('dean.course_references.store') }}" class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl" onclick="event.stopPropagation()">
             @csrf
@@ -322,6 +385,26 @@
 
     <script>
         const deanCourseUpdateUrl = @json(route('dean.courses.update', ['course' => '__COURSE__']));
+
+        /* ---------- Add Course ---------- */
+        function openAddCourseModal() {
+            const modal = document.getElementById('dean-add-course-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            updateDeanCourseTotals();
+        }
+
+        function closeAddCourseModal() {
+            const modal = document.getElementById('dean-add-course-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function updateDeanCourseTotals() {
+            const lec = parseFloat(document.getElementById('dean-course-lec').value) || 0;
+            const lab = parseFloat(document.getElementById('dean-course-lab').value) || 0;
+            document.getElementById('dean-course-total').value = (lec + lab).toFixed(1);
+        }
 
         /* ---------- Fetch Course (from other departments/colleges) ---------- */
         let DEAN_COLLEGES = [];

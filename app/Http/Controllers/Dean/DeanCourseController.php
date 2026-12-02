@@ -103,6 +103,44 @@ class DeanCourseController extends Controller
         ));
     }
 
+    /** Create a new course inside one of the dean's own programs. */
+    public function store(Request $request)
+    {
+        $dean = Dean::query()->where('dean_usr_id', Auth::id())->firstOrFail();
+        $collegeId = $dean->dean_college_id;
+        abort_unless($collegeId, 403, 'Your dean account is not assigned to a college.');
+
+        $data = $request->validate([
+            'course_dept_id'     => ['required', 'uuid', Rule::exists('department', 'dept_id')->where('dept_college_id', $collegeId)],
+            'course_code'        => ['required', 'string', 'max:50', Rule::unique('course', 'course_code')],
+            'course_name'        => ['required', 'string', 'max:255'],
+            'course_units'       => ['required', 'numeric', 'min:0'],
+            'lecture_units'      => ['required', 'numeric', 'min:0', 'max:12'],
+            'lab_units'          => ['required', 'numeric', 'min:0', 'max:4'],
+            'course_year_level'  => ['nullable', 'integer', 'min:1', 'max:4'],
+            'course_semester'    => ['nullable', 'integer', 'in:1,2'],
+        ]);
+
+        try {
+            Course::create([
+                'course_college_id'    => $collegeId,
+                'course_dept_id'       => $data['course_dept_id'],
+                'course_code'          => $data['course_code'],
+                'course_name'          => $data['course_name'],
+                'course_units'         => $data['course_units'],
+                'course_lecture_hours' => $data['lecture_units'],
+                'course_lab_hours'     => $data['lab_units'] * 3,
+                'course_year_level'    => $data['course_year_level'] ?? null,
+                'course_semester'      => $data['course_semester'] ?? null,
+                'course_is_active'     => true,
+            ]);
+        } catch (\Throwable $e) {
+            return back()->withInput()->with('error', 'Unable to add the course right now. Please try again.');
+        }
+
+        return back()->with('success', 'Course added successfully.');
+    }
+
     /** All colleges with their departments, for the "Fetch Course" cascading dropdowns. */
     public function colleges()
     {

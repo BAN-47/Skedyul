@@ -51,6 +51,8 @@ Route::middleware(['auth', 'role:dean', 'audit.activity'])
 
         Route::get('/courses', [DeanCourseController::class, 'index'])
             ->name('courses');
+        Route::post('/courses', [DeanCourseController::class, 'store'])
+            ->name('courses.store');
         Route::put('/courses/{course}', [DeanCourseController::class, 'update'])
             ->name('courses.update');
         Route::delete('/courses/{course}', [DeanCourseController::class, 'destroy'])

@@ -46,9 +46,10 @@
                 <p class="mt-1 text-xs text-slate-500">Across your college</p>
             </article>
             <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Scheduled Hours</p>
-                <p class="mt-1 text-2xl font-bold text-blue-700">{{ number_format($stats['total_hours'], 1) }}h</p>
-                <p class="mt-1 text-xs text-slate-500">This semester’s college sections</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">No Load</p>
+                <p class="mt-1 text-2xl font-bold {{ $stats['no_load'] ? 'text-slate-700' : 'text-emerald-700' }}">
+                    {{ $stats['no_load'] }}</p>
+                <p class="mt-1 text-xs text-slate-500">No scheduled teaching hours</p>
             </article>
             <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Needs attention</p>

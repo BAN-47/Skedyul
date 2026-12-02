@@ -194,7 +194,7 @@ class FacultyWorkloadController extends Controller
 
         $stats = [
             'faculty' => $rows->count(),
-            'total_hours' => $rows->sum('total_hours'),
+            'no_load' => $rows->where('status', 'No Load')->count(),
             'attention' => $rows->whereIn('status', ['Near Limit', 'Over Limit'])->count(),
             'over_limit' => $rows->where('status', 'Over Limit')->count(),
         ];
