@@ -388,11 +388,13 @@
                                 <form method="POST"
                                     action="{{ route('dean.departments.destroy', $selectedDepartment->dept_id) }}"
                                     class="mt-4 border-t border-slate-100 pt-4"
-                                    onsubmit="return confirm('Delete {{ addslashes($selectedDepartment->dept_code) }} permanently? This works only if the program has no linked faculty, courses, sections, Chair, or submissions.');">
-                                    @csrf @method('DELETE')<button type="submit"
+                                    onsubmit="return confirm('Delete {{ addslashes($selectedDepartment->dept_code) }} permanently? Faculty in it will be released and left without a department. Courses or sections still linked will block deletion.');">
+                                    @csrf
+                                    <input type="hidden" name="_method" value="DELETE">
+                                    <button type="submit"
                                         class="topbar-btn btn-secondary text-rose-700">Delete department</button>
-                                    <p class="mt-1 text-xs text-slate-500">Deletion is blocked if records still depend
-                                        on this department.</p>
+                                    <p class="mt-1 text-xs text-slate-500">Faculty in this department are released to
+                                        "no department". Deletion is blocked if courses or sections still depend on it.</p>
                                 </form>
                             </div>
                         </div>
