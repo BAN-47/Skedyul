@@ -316,19 +316,10 @@
                                         ({{ ucfirst($selectedShift ?? 'day') }}):</span>
                                     <span>{{ $loadStats['hours_week'] ?? '—' }}</span>
                                 </div>
-                                <div class="flex justify-between gap-2">
-                                    <span class="font-bold">Assigned Workload Hours/Week
-                                        ({{ ucfirst($selectedShift ?? 'day') }}):</span>
-                                    <span>{{ $loadStats['workload_hours'] ?? '—' }}</span>
-                                </div>
                                 @if (!empty($loadStats['is_part_time']))
                                     <div class="flex justify-between gap-2">
                                         <span class="font-bold">Scheduled Hours/Week (All Shifts):</span>
                                         <span>{{ $loadStats['total_hours_week'] ?? '—' }}</span>
-                                    </div>
-                                    <div class="flex justify-between gap-2">
-                                        <span class="font-bold">Assigned Workload Hours/Week (All Shifts):</span>
-                                        <span>{{ $loadStats['total_workload_hours'] ?? '—' }}</span>
                                     </div>
                                 @endif
                                 <div class="flex justify-between gap-2">

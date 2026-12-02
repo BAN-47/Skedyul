@@ -417,18 +417,11 @@ class PbtController extends Controller
         $totalHoursPerWeek = $faculty->fac_employment_type === 'part_time'
             ? $hoursForLoads($allLoads)
             : null;
-        $workloadHours = $loads->sum(fn($load) => \App\Services\ScheduleAssignmentService::courseHours($load->subject));
-        $totalWorkloadHours = $faculty->fac_employment_type === 'part_time'
-            ? $allLoads->sum(fn($load) => \App\Services\ScheduleAssignmentService::courseHours($load->subject))
-            : null;
-
         return [
             'preparations' => $loads->filter(fn($l) => ($l->subject->course_code ?? '') !== 'REC')->pluck('sl_course_id')->unique()->count(),
             'units'        => $units ?: null,
             'hours_week'   => $hoursPerWeek ?: null,
             'total_hours_week' => $totalHoursPerWeek ?: null,
-            'workload_hours' => $workloadHours ?: null,
-            'total_workload_hours' => $totalWorkloadHours ?: null,
             'is_part_time' => $faculty->fac_employment_type === 'part_time',
             'designation'  => $faculty->fac_special_position ?: $faculty->fac_rank,
             'load_limit'   => \App\Services\ScheduleAssignmentService::facultyMaxHours($faculty, $shift),

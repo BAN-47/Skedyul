@@ -273,20 +273,16 @@ class ScheduleAssignmentService
                         $studyLoad?->sl_shift,
                         (bool) ($studyLoad?->schedules_exists ?? false)
                     );
-                    $currentHours = $this->facultyHoursForLimit(
+                    $currentHours = $this->facultyScheduledHoursForLimit(
                         $faculty,
                         $data['fac_id'],
                         $data['sem_id'],
                         $workloadShift
                     );
-                    $hasExistingSharedOjt = self::isOjt($course) && Study_Load::where('sl_fac_id', $data['fac_id'])
-                        ->where('sl_course_id', $course->course_id)
-                        ->where('sl_sem_id', $data['sem_id'])
-                        ->exists();
-                    $additionalHours = (!$studyLoad || (
-                        $studyLoad->sl_shift !== $workloadShift
-                        && $faculty->fac_employment_type !== 'part_time'
-                    )) && !$hasExistingSharedOjt ? $courseHours : 0;
+                    // Workload limits must reflect time actually plotted on the
+                    // timetable. Course credit/contact-hour totals can differ
+                    // from scheduled meeting duration and caused false overloads.
+                    $additionalHours = self::meetingHours($data);
                     $hoursAfterAssignment = $currentHours + $additionalHours;
                     $maxHours = self::facultyMaxHours($faculty, $workloadShift);
                     $workloadOverrideDetails = $this->checkWorkloadLimit(
@@ -793,6 +789,31 @@ class ScheduleAssignmentService
         return $faculty->fac_employment_type === 'part_time'
             ? $this->facultyHours($facultyId, $semesterId)
             : $this->facultyHoursForShift($facultyId, $semesterId, $shift);
+    }
+
+    /** Sum active timetable meeting durations for a faculty member and shift. */
+    public function facultyScheduledHoursForLimit(
+        Faculty $faculty,
+        string $facultyId,
+        string $semesterId,
+        string $shift
+    ): float {
+        $loads = Study_Load::query()
+            ->where('sl_fac_id', $facultyId)
+            ->where('sl_sem_id', $semesterId)
+            ->when($faculty->fac_employment_type !== 'part_time', fn($query) => $query->where('sl_shift', $shift))
+            ->with('schedules')
+            ->get();
+
+        return self::scheduledHoursForLoads($loads);
+    }
+
+    /** Duration of the meeting currently being plotted, in hours. */
+    private static function meetingHours(array $data): float
+    {
+        $start = \Illuminate\Support\Carbon::parse($data['start_time']);
+        $end = \Illuminate\Support\Carbon::parse($data['end_time']);
+        return $start->diffInMinutes($end) / 60;
     }
 
     private function checkWorkloadLimit(
