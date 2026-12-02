@@ -23,16 +23,39 @@ class DashboardController extends Controller
         // ---------- USERS (paginated, 10 per page) ----------
         $users = User::orderBy('usr_name')->paginate(10)->withQueryString();
 
+        // Total users = every registered account (all roles).
+        $totalUsers = User::count();
+        $activeUsers = User::where('usr_is_active', true)->count();
+
+        // Faculty = people who actually have a faculty profile record.
+        // Chairs and Deans also hold faculty records, but they are counted
+        // through their own roles below so nothing is double-counted.
+        $facultyProfileIds = Faculty::query()
+            ->where('fac_is_placeholder', false)
+            ->pluck('fac_usr_id');
+
         $roleCounts = [
             'faculty'          => User::where('usr_role', 'faculty')
-                ->whereNotIn('usr_id', Faculty::query()->where('fac_is_placeholder', true)->select('fac_usr_id'))
+                ->whereIn('usr_id', $facultyProfileIds)
                 ->count(),
             'department_chair' => User::where('usr_role', 'department_chair')->count(),
             'dean'             => User::where('usr_role', 'dean')->count(),
             'system_admin'     => User::where('usr_role', 'system_admin')->count(),
         ];
-        $totalUsers   = array_sum($roleCounts);
-        $totalFaculty = $roleCounts['faculty'];
+
+        // Headcount of every teaching staff member (faculty + chairs + deans
+        // who hold a faculty profile), excluding placeholders and duplicates.
+        $totalFaculty = Faculty::query()
+            ->where('fac_is_placeholder', false)
+            ->whereNotNull('fac_usr_id')
+            ->distinct('fac_usr_id')
+            ->count('fac_usr_id');
+        $activeFaculty = Faculty::query()
+            ->where('fac_is_placeholder', false)
+            ->whereNotNull('fac_usr_id')
+            ->whereHas('user', fn ($q) => $q->where('usr_is_active', true))
+            ->distinct('fac_usr_id')
+            ->count('fac_usr_id');
 
         // ---------- ACADEMIC CONTEXT ----------
         $academicYear = AcademicYear::where('ay_is_active', true)->first();
@@ -52,10 +75,13 @@ class DashboardController extends Controller
             ->orderBy('sec_name')
             ->get();
 
-        // The dashboard metric is a system-wide count across all academic years
-        // and semesters. Keep the active-term collection count for the table below.
+        // The dashboard metric reflects the current academic year. Sections are
+        // not filtered by semester because the semester table holds one row per
+        // academic year, and a section may be attached to a sibling row.
         $currentTermSectionCount = $sectionAll->count();
-        $totalSections = Section::count();
+        $totalSections = $academicYear
+            ? Section::where('sec_ay_id', $academicYear->ay_id)->count()
+            : Section::count();
         $sectionAll->each(function ($section) {
             $loads = $section->studyLoads;
             $scheduledLoads = $loads->filter(fn ($load) => $load->schedules->isNotEmpty())->count();
@@ -107,11 +133,16 @@ class DashboardController extends Controller
 
         // ---------- ROOMS ----------
         $allRooms = Room::all();
+        $roomsInUseIds = Schedule::query()
+            ->where('sch_is_active', true)
+            ->when($semester, fn ($q) => $q->where('sch_sem_id', $semester->sem_id))
+            ->whereNotNull('sch_room_id')
+            ->distinct('sch_room_id')
+            ->pluck('sch_room_id');
 
         $totalRooms     = $allRooms->count();
-        $roomsAvailable = $allRooms->where('room_is_available', true)->count();
-        $roomsOccupied  = $totalRooms - $roomsAvailable;
-        $roomsInUse     = $roomsOccupied;
+        $roomsOccupied  = $allRooms->whereIn('room_id', $roomsInUseIds)->count();
+        $roomsAvailable = $totalRooms - $roomsOccupied;
 
         $roomBookings = Schedule::query()
             ->select('sch_room_id', DB::raw('COUNT(*) as booking_count'))
@@ -293,7 +324,9 @@ class DashboardController extends Controller
             'users',
             'roleCounts',
             'totalUsers',
+            'activeUsers',
             'totalFaculty',
+            'activeFaculty',
             'academicYear',
             'semester',
             'section',

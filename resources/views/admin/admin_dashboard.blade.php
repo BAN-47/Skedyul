@@ -63,12 +63,12 @@
                 <article class="stat-card admin-metric-card group">
                     <div class="stat-card-bar bg-blue-600"></div>
                     <span class="admin-metric-icon bg-blue-50 text-blue-700"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/></svg></span>
-                    <div class="stat-label">Total Users</div><div class="stat-value">{{ number_format($totalUsers) }}</div><div class="stat-sub">All registered roles</div>
+                    <div class="stat-label">Total Users</div><div class="stat-value">{{ number_format($totalUsers) }}</div><div class="stat-sub">{{ number_format($activeUsers) }} active accounts</div>
                 </article>
                 <article class="stat-card admin-metric-card group">
                     <div class="stat-card-bar bg-amber-500"></div>
                     <span class="admin-metric-icon bg-amber-50 text-amber-700"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2m3-13v6m3-3h-6"/></svg></span>
-                    <div class="stat-label">Total Faculty</div><div class="stat-value">{{ number_format($totalFaculty) }}</div><div class="stat-sub">Across all colleges</div>
+                    <div class="stat-label">Total Faculty</div><div class="stat-value">{{ number_format($totalFaculty) }}</div><div class="stat-sub">{{ number_format($activeFaculty) }} active · across all colleges</div>
                 </article>
                 <article class="stat-card admin-metric-card group">
                     <div class="stat-card-bar {{ $dbStatus === 'Online' ? 'bg-green-600' : 'bg-red-500' }}"></div>
@@ -83,7 +83,7 @@
                 <article class="stat-card admin-metric-card group">
                     <div class="stat-card-bar bg-violet-600"></div>
                     <span class="admin-metric-icon bg-violet-50 text-violet-700"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg></span>
-                    <div class="stat-label">Total Sections</div><div class="stat-value">{{ number_format($totalSections) }}</div><div class="stat-sub">All academic years and semesters</div>
+                    <div class="stat-label">Total Sections</div><div class="stat-value">{{ number_format($totalSections) }}</div><div class="stat-sub">Current academic year {{ $academicYear?->ay_academic_year ? '(' . $academicYear->ay_academic_year . ')' : '' }}</div>
                 </article>
                 <article class="stat-card admin-metric-card group">
                     <div class="stat-card-bar bg-indigo-600"></div>
