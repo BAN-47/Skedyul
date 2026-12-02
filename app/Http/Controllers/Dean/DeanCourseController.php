@@ -52,6 +52,7 @@ class DeanCourseController extends Controller
         }
 
         $courses = collect();
+        $referencedCourses = collect();
         if ($collegeId && $selectedProgramId !== '' && $selectedYearLevel !== '' && $selectedSemester !== '') {
             $courses = Course::query()
                 ->with('program')
@@ -60,6 +61,19 @@ class DeanCourseController extends Controller
                 ->where('course_year_level', (int) $selectedYearLevel)
                 ->where('course_semester', (int) $selectedSemester)
                 ->where(fn($query) => $query->where('course_is_active', true)->orWhereNull('course_is_active'))
+                ->orderBy('course_code')
+                ->get();
+
+            // Fetch referenced courses for this program/term
+            $referencedCourses = Course::query()
+                ->with(['program', 'department'])
+                ->whereIn('course_id', function ($query) use ($selectedProgramId, $selectedYearLevel, $selectedSemester) {
+                    $query->select('course_id')
+                        ->from('course_references')
+                        ->where('dept_id', $selectedProgramId)
+                        ->where('year_level', (int) $selectedYearLevel)
+                        ->where('semester', (int) $selectedSemester);
+                })
                 ->orderBy('course_code')
                 ->get();
         }
@@ -72,7 +86,8 @@ class DeanCourseController extends Controller
             'selectedProgramId',
             'selectedYearLevel',
             'selectedSemester',
-            'courses'
+            'courses',
+            'referencedCourses'
         ));
     }
 

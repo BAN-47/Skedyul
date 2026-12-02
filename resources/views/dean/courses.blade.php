@@ -107,9 +107,9 @@
                                             </tr>
                                         </thead>
                                         <tbody class="divide-y divide-slate-100 text-slate-700">
+                                            <tr><td colspan="8" class="px-5 py-3 font-bold text-slate-800 bg-slate-50">Department Courses</td></tr>
                                             @foreach ($courses as $course)
                                                 @php
-                                                    // Lab teaching hours are stored at 3 per lab unit; show the entered units here.
                                                     $lectureUnits = (float) ($course->course_lecture_hours ?? 0);
                                                     $labUnits = (float) ($course->course_lab_hours ?? 0) / 3;
                                                     $totalUnits = $lectureUnits + $labUnits;
@@ -124,46 +124,49 @@
                                                     <td class="whitespace-nowrap px-5 py-3">{{ $course->program?->dept_name ?? '—' }}</td>
                                                     <td class="whitespace-nowrap px-5 py-3 text-right">
                                                         <div class="flex justify-end gap-2">
-                                                            <button type="button"
-                                                                title="Edit course" aria-label="Edit course"
-                                                                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-blue-200 text-base hover:bg-blue-50"
-                                                                data-id="{{ $course->course_id }}"
-                                                                data-program="{{ $course->course_dept_id }}"
-                                                                data-code="{{ $course->course_code }}"
-                                                                data-name="{{ $course->course_name }}"
-                                                                data-units="{{ $course->course_units }}"
-                                                                data-lecture="{{ $lectureUnits }}"
-                                                                data-lab="{{ $labUnits }}"
-                                                                data-year="{{ $course->course_year_level }}"
-                                                                data-semester="{{ $course->course_semester }}"
-                                                                onclick="openDeanCourseEditor(this)">✏️</button>
-                                                            <form method="POST" action="{{ route('dean.courses.destroy', $course->course_id) }}"
-                                                                onsubmit="return confirm('Permanently delete this course? This cannot be undone.')">
-                                                                @csrf
-                                                                @method('DELETE')
+                                                            <button type="button" title="Edit course" aria-label="Edit course" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-blue-200 text-base hover:bg-blue-50" data-id="{{ $course->course_id }}" data-program="{{ $course->course_dept_id }}" data-code="{{ $course->course_code }}" data-name="{{ $course->course_name }}" data-units="{{ $course->course_units }}" data-lecture="{{ $lectureUnits }}" data-lab="{{ $labUnits }}" data-year="{{ $course->course_year_level }}" data-semester="{{ $course->course_semester }}" onclick="openDeanCourseEditor(this)">✏️</button>
+                                                            <form method="POST" action="{{ route('dean.courses.destroy', $course->course_id) }}" onsubmit="return confirm('Permanently delete this course? This cannot be undone.')">
+                                                                @csrf @method('DELETE')
                                                                 <input type="hidden" name="filter_program_id" value="{{ $selectedProgramId }}">
                                                                 <input type="hidden" name="filter_year_level" value="{{ $selectedYearLevel }}">
                                                                 <input type="hidden" name="filter_semester" value="{{ $selectedSemester }}">
-                                                                <button type="submit" title="Delete course" aria-label="Delete course"
-                                                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 text-base hover:bg-rose-50">🗑️</button>
+                                                                <button type="submit" title="Delete course" aria-label="Delete course" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-200 text-base hover:bg-rose-50">🗑️</button>
                                                             </form>
                                                         </div>
                                                     </td>
                                                 </tr>
                                             @endforeach
+                                            <tr><td colspan="8" class="px-5 py-3 font-bold text-slate-800 bg-slate-50">Referenced Courses</td></tr>
+                                            @foreach ($referencedCourses as $course)
+                                                @php
+                                                    $lectureUnits = (float) ($course->course_lecture_hours ?? 0);
+                                                    $labUnits = (float) ($course->course_lab_hours ?? 0) / 3;
+                                                    $totalUnits = $lectureUnits + $labUnits;
+                                                @endphp
+                                                <tr class="hover:bg-slate-50/70 italic text-slate-500">
+                                                    <td class="whitespace-nowrap px-5 py-3 font-semibold">{{ $course->course_code }}</td>
+                                                    <td class="min-w-[16rem] px-5 py-3">{{ $course->course_name }}</td>
+                                                    <td class="px-4 py-3 text-center">{{ $course->course_units ?? '—' }}</td>
+                                                    <td class="px-4 py-3 text-center">{{ $lectureUnits }}</td>
+                                                    <td class="px-4 py-3 text-center">{{ $labUnits }}</td>
+                                                    <td class="px-4 py-3 text-center font-medium">{{ $totalUnits }}</td>
+                                                    <td class="whitespace-nowrap px-5 py-3">{{ $course->program?->dept_name ?? '—' }}</td>
+                                                    <td class="px-5 py-3"></td>
+                                                </tr>
+                                            @endforeach
                                             @php
-                                                $courseUnitsTotal = $courses->sum(fn ($course) => (float) ($course->course_units ?? 0));
-                                                $lectureUnitsTotal = $courses->sum(fn ($course) => (float) ($course->course_lecture_hours ?? 0));
-                                                $labUnitsTotal = $courses->sum(fn ($course) => (float) ($course->course_lab_hours ?? 0) / 3);
+                                                $all = $courses->merge($referencedCourses);
+                                                $cUnits = $all->sum(fn ($c) => (float) ($c->course_units ?? 0));
+                                                $cLec = $all->sum(fn ($c) => (float) ($c->course_lecture_hours ?? 0));
+                                                $cLab = $all->sum(fn ($c) => (float) ($c->course_lab_hours ?? 0) / 3);
                                             @endphp
-                                            <tr class="bg-slate-50/80">
-                                                <td colspan="2" class="px-5 py-2.5 text-[12px] font-bold text-slate-600">Total</td>
-                                                <td class="px-4 py-2.5 text-center text-[12px] font-bold text-slate-700">{{ $courseUnitsTotal }}</td>
-                                                <td class="px-4 py-2.5 text-center text-[12px] font-bold text-slate-700">{{ $lectureUnitsTotal }}</td>
-                                                <td class="px-4 py-2.5 text-center text-[12px] font-bold text-slate-700">{{ $labUnitsTotal }}</td>
-                                                <td class="px-4 py-2.5 text-center text-[12px] font-bold text-slate-700">{{ $lectureUnitsTotal + $labUnitsTotal }}</td>
-                                                <td></td>
-                                                <td></td>
+                                            <tr class="bg-slate-100 font-bold text-slate-900">
+                                                <td colspan="2" class="px-5 py-3 text-right text-xs">GRAND TOTAL</td>
+                                                <td class="px-4 py-3 text-center">{{ $cUnits }}</td>
+                                                <td class="px-4 py-3 text-center">{{ $cLec }}</td>
+                                                <td class="px-4 py-3 text-center">{{ $cLab }}</td>
+                                                <td class="px-4 py-3 text-center">{{ $cLec + $cLab }}</td>
+                                                <td colspan="2"></td>
                                             </tr>
                                         </tbody>
                                     </table>
@@ -245,6 +248,19 @@
     <script>
         const deanCourseUpdateUrl = @json(route('dean.courses.update', ['course' => '__COURSE__']));
 
+        function syncDeanProgram(input) {
+            const options = document.getElementById('dean-program-list').options;
+            const hidden = document.getElementById('dean-program-id');
+            hidden.value = '';
+            for (let i = 0; i < options.length; i++) {
+                if (options[i].value === input.value) {
+                    hidden.value = options[i].getAttribute('data-id');
+                    break;
+                }
+            }
+            input.form.submit();
+        }
+
         function openDeanCourseEditor(button) {
             const form = document.getElementById('dean-course-edit-form');
             form.action = deanCourseUpdateUrl.replace('__COURSE__', encodeURIComponent(button.dataset.id));
@@ -282,6 +298,20 @@
             document.getElementById('dean-course-edit-modal').classList.remove('hidden');
             document.getElementById('dean-course-edit-modal').classList.add('flex');
         @endif
+
+        // Prefill the program search input with the currently selected program
+        (function () {
+            const hidden = document.getElementById('dean-program-id');
+            const input = document.getElementById('dean-program-search');
+            if (!hidden || !input || !hidden.value) return;
+            const options = document.getElementById('dean-program-list').options;
+            for (let i = 0; i < options.length; i++) {
+                if (options[i].getAttribute('data-id') === hidden.value) {
+                    input.value = options[i].value;
+                    break;
+                }
+            }
+        })();
     </script>
 </body>
 </html>
