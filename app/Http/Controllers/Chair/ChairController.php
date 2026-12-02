@@ -44,32 +44,18 @@ class ChairController extends Controller
         ])->filter()->implode(' · '));
 
         // ---------- FACULTY IN THIS DEPARTMENT ----------
-        // Scoped down to the chair's specific program (fac_prog_id) when they
-        // have one — a chair only manages faculty actually assigned to their
-        // program, not the whole department (same pattern used everywhere
-        // else a chair is program-specific).
+        // Scoped to the chair's own program only, matching Faculty Management.
+        // Faculty from other departments who merely teach a section here must
+        // NOT be counted as members of this department.
         $programId = $deptChair->dc_dept_id;
-        $assignedFacultyIds = $semester && $programId
-            ? Study_Load::where('sl_sem_id', $semester->sem_id)
-                ->whereHas('section', fn ($q) => $q->where('sec_dept_id', $programId))
-                ->distinct()
-                ->pluck('sl_fac_id')
-            : collect();
 
         $faculty = Faculty::with('user')
             ->where('fac_is_placeholder', false)
-            ->where(function ($q) use ($deptId, $programId, $assignedFacultyIds) {
-                if ($programId) {
-                    // Program assignment is authoritative; tolerate an outdated
-                    // college link, and include faculty actively assigned to the program.
-                    $q->where('fac_dept_id', $programId);
-                } else {
-                    $q->where('fac_college_id', $deptId);
-                }
-                if ($assignedFacultyIds->isNotEmpty()) {
-                    $q->orWhereIn('fac_id', $assignedFacultyIds);
-                }
-            })
+            ->when(
+                $programId,
+                fn ($q) => $q->where('fac_dept_id', $programId),
+                fn ($q) => $q->where('fac_college_id', $deptId)
+            )
             ->get();
 
         $totalFaculty = $faculty->count();

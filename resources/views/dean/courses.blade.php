@@ -41,6 +41,9 @@
                             No college is assigned to your dean account. Ask the system administrator to review your account assignment.
                         </div>
                     @else
+                        <div class="flex justify-end gap-2 mb-4">
+                            <button type="button" onclick="openFetchCourseModal()" class="btn btn-secondary">Fetch Course</button>
+                        </div>
                         <form method="GET" action="{{ route('dean.courses') }}"
                             class="mb-5 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3">
                             <label class="block">
@@ -151,7 +154,17 @@
                                                     <td class="px-4 py-3 text-center">{{ $labUnits }}</td>
                                                     <td class="px-4 py-3 text-center font-medium">{{ $totalUnits }}</td>
                                                     <td class="whitespace-nowrap px-5 py-3">{{ $course->program?->dept_name ?? '—' }}</td>
-                                                    <td class="px-5 py-3"></td>
+                                                    <td class="whitespace-nowrap px-5 py-3 text-right">
+                                                        @if ($course->reference_id)
+                                                        <form method="POST" action="{{ route('dean.course_references.destroy', $course->reference_id) }}"
+                                                            onsubmit="return confirm('Remove this referenced course from your list? The owner department keeps the course.')">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit" title="Remove reference" aria-label="Remove reference"
+                                                                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-amber-200 text-base hover:bg-amber-50">↩️</button>
+                                                        </form>
+                                                        @endif
+                                                    </td>
                                                 </tr>
                                             @endforeach
                                             @php
@@ -177,6 +190,68 @@
                 </div>
             </div>
         </main>
+    </div>
+
+    <div id="dean-fetch-course-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" onclick="if(event.target===this)closeFetchCourseModal()">
+        <form method="POST" action="{{ route('dean.course_references.store') }}" class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl" onclick="event.stopPropagation()">
+            @csrf
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold">Fetch Course from Another Department</h2>
+                    <p class="mt-1 text-sm text-slate-500">Pick any college, department and course. The course is linked, never duplicated.</p>
+                </div>
+                <button type="button" class="btn btn-secondary shrink-0" onclick="closeFetchCourseModal()">Close</button>
+            </div>
+            <div class="mt-4 grid gap-3">
+                <label class="text-sm font-medium">College
+                    <select id="fetch-college-select" onchange="loadDepartments()" class="field-input mt-1">
+                        <option value="">Select College</option>
+                    </select>
+                </label>
+                <label class="text-sm font-medium">Department
+                    <select id="fetch-dept-select" onchange="loadDeptCourses()" class="field-input mt-1">
+                        <option value="">Select Department</option>
+                    </select>
+                </label>
+                <label class="text-sm font-medium">Course
+                    <input type="text" list="dean-course-list" id="fetch-course-search" placeholder="Search or select course..." autocomplete="off" class="field-input mt-1">
+                    <datalist id="dean-course-list"></datalist>
+                    <input type="hidden" name="course_id" id="fetch-course-id">
+                </label>
+                <label class="text-sm font-medium">Add to my program
+                    <select name="dept_id" required class="field-input mt-1">
+                        <option value="">Select program</option>
+                        @foreach ($programs as $program)
+                            <option value="{{ $program->dept_id }}" @selected($selectedProgramId === (string) $program->dept_id)>
+                                {{ $program->dept_name }}{{ $program->dept_code ? ' (' . $program->dept_code . ')' : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                </label>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="text-sm font-medium">Year Level
+                        <select name="year_level" required class="field-input mt-1">
+                            <option value="">Select year</option>
+                            @foreach ($yearLevels as $value => $label)
+                                <option value="{{ $value }}" @selected($selectedYearLevel === (string) $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="text-sm font-medium">Semester
+                        <select name="semester" required class="field-input mt-1">
+                            <option value="">Select semester</option>
+                            @foreach ($semesters as $value => $label)
+                                <option value="{{ $value }}" @selected($selectedSemester === (string) $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                </div>
+            </div>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" onclick="closeFetchCourseModal()" class="btn btn-secondary">Cancel</button>
+                <button type="submit" class="btn btn-primary">Fetch Course</button>
+            </div>
+        </form>
     </div>
 
     <div id="dean-course-edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4"
@@ -247,6 +322,101 @@
 
     <script>
         const deanCourseUpdateUrl = @json(route('dean.courses.update', ['course' => '__COURSE__']));
+
+        /* ---------- Fetch Course (from other departments/colleges) ---------- */
+        let DEAN_COLLEGES = [];
+        let DEAN_COURSES = [];
+
+        function openFetchCourseModal() {
+            const modal = document.getElementById('dean-fetch-course-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            fetchDeanColleges();
+        }
+
+        function closeFetchCourseModal() {
+            const modal = document.getElementById('dean-fetch-course-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function fetchDeanColleges() {
+            const select = document.getElementById('fetch-college-select');
+            if (!select) return;
+            try {
+                const res = await fetch("{{ route('dean.course_references.colleges') }}");
+                DEAN_COLLEGES = await res.json();
+                select.innerHTML = '<option value="">Select College</option>' + DEAN_COLLEGES.map(c =>
+                    `<option value="${c.college_id}">${escapeDeanHtml(c.college_name)}</option>`
+                ).join('');
+            } catch (e) {
+                console.error('Error fetching colleges', e);
+                select.innerHTML = '<option value="">Error loading colleges</option>';
+            }
+        }
+
+        function loadDepartments() {
+            const collegeId = document.getElementById('fetch-college-select').value;
+            const college = DEAN_COLLEGES.find(c => c.college_id === collegeId);
+            const deptSelect = document.getElementById('fetch-dept-select');
+            deptSelect.innerHTML = '<option value="">Select Department</option>';
+
+            if (college && college.programs) {
+                deptSelect.innerHTML += college.programs.map(d =>
+                    `<option value="${d.dept_id}">${escapeDeanHtml(d.dept_name)}</option>`
+                ).join('');
+            }
+
+            document.getElementById('dean-course-list').innerHTML = '';
+            document.getElementById('fetch-course-search').value = '';
+            document.getElementById('fetch-course-id').value = '';
+        }
+
+        async function loadDeptCourses() {
+            const deptId = document.getElementById('fetch-dept-select').value;
+            const search = document.getElementById('fetch-course-search');
+            const list = document.getElementById('dean-course-list');
+            if (!deptId) return;
+
+            search.value = 'Loading...';
+            try {
+                const res = await fetch("{{ route('dean.course_references.courses', ['deptId' => 'DUMMY']) }}".replace('DUMMY', deptId));
+                DEAN_COURSES = await res.json();
+                search.value = '';
+                search.placeholder = 'Search or select course...';
+                list.innerHTML = DEAN_COURSES.map(c =>
+                    `<option value="${escapeDeanHtml(c.course_code)} - ${escapeDeanHtml(c.course_name)}" data-id="${c.course_id}"></option>`
+                ).join('');
+            } catch (e) {
+                console.error('Error fetching courses', e);
+                search.value = 'Error loading courses';
+            }
+        }
+
+        document.getElementById('fetch-course-search').addEventListener('input', function () {
+            const options = document.getElementById('dean-course-list').options;
+            const hidden = document.getElementById('fetch-course-id');
+            hidden.value = '';
+            for (let i = 0; i < options.length; i++) {
+                if (options[i].value === this.value) {
+                    hidden.value = options[i].getAttribute('data-id');
+                    break;
+                }
+            }
+        });
+
+        function escapeDeanHtml(str) {
+            if (str == null) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        // Block submit unless a real course from the datalist was selected
+        document.getElementById('dean-fetch-course-modal').addEventListener('submit', function (e) {
+            if (!document.getElementById('fetch-course-id').value) {
+                e.preventDefault();
+                alert('Please pick a course from the list.');
+            }
+        });
 
         function syncDeanProgram(input) {
             const options = document.getElementById('dean-program-list').options;

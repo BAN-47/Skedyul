@@ -105,7 +105,11 @@ class ChairFacultyController extends Controller
         $designations = Designation::orderBy('name')->get();
 
         // Sections + subjects are only needed if load assignment is re-enabled here.
+        // Scope to the active academic year only (see SectionController for why
+        // the active-semester record must not be used to filter sections).
+        $academicYear = AcademicYear::where('ay_is_active', true)->first();
         $sections = Section::where('sec_dept_id', $deptChair->dc_dept_id)
+            ->when($academicYear, fn ($q) => $q->where('sec_ay_id', $academicYear->ay_id))
             ->orderBy('sec_name')
             ->get();
 
@@ -479,10 +483,12 @@ class ChairFacultyController extends Controller
     public function unassign($id)
     {
         $load = Study_Load::findOrFail($id);
+        $facId = $load->sl_fac_id;
+        $semId = $load->sl_sem_id;
 
-        DB::transaction(function () use ($load) {
-            $facId = $load->sl_fac_id;
-            $semId = $load->sl_sem_id;
+        DB::transaction(function () use ($load, $facId, $semId) {
+            // Delete orphaned overrides when the study load is unassigned
+            WorkloadOverride::where('wlo_load_id', $load->sl_id)->delete();
 
             $load->delete();
 
@@ -562,7 +568,12 @@ class ChairFacultyController extends Controller
 
         return $faculty->map(function (Faculty $f) use ($studyLoads, $workloadOverrides, $deptChair) {
             $allLoads         = $studyLoads->get($f->fac_id, collect());
-            $facultyOverrides = $workloadOverrides->get($f->fac_id, collect());
+            $activeLoadIds    = $allLoads->pluck('sl_id')->map(fn($id) => (string) $id)->all();
+            
+            // Filter overrides to only those matching current active study loads for this faculty
+            $facultyOverrides = $workloadOverrides->get($f->fac_id, collect())->filter(
+                fn ($override) => in_array((string) $override->wlo_load_id, $activeLoadIds, true)
+            );
 
             $shifts = collect(['day', 'evening'])->mapWithKeys(function (string $shift) use ($f, $allLoads) {
                 $loads = $allLoads->filter(

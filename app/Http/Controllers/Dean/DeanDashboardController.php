@@ -43,10 +43,11 @@ class DeanDashboardController extends Controller
             ->get();
         $departmentIds = $programs->pluck('dept_id');
 
-        // Count faculty whose home department belongs to this college.
+        // Count faculty whose user account is active and home department belongs to this college.
         $faculty = Faculty::with(['user', 'program'])
             ->where('fac_is_placeholder', false)
             ->whereIn('fac_dept_id', $departmentIds)
+            ->whereHas('user', fn ($q) => $q->where('usr_is_active', true))
             ->get();
         $totalFaculty = $faculty->count();
 
@@ -121,6 +122,7 @@ class DeanDashboardController extends Controller
                         return false;
                     }
 
+                    // Only keep overrides if the faculty is *actually* still in overload/over-cap for that shift
                     if ($facultyLoad['faculty']->fac_employment_type === 'part_time') {
                         return $facultyLoad['hours'] > $facultyLoad['max_hours'];
                     }
@@ -191,10 +193,22 @@ class DeanDashboardController extends Controller
             })
             ->count();
 
-        $totalSections = Section::whereIn('sec_dept_id', $departmentIds)
-            ->get(['sec_dept_id', 'sec_name'])
-            ->unique(fn($section) => (string) $section->sec_dept_id . '|' . strtolower(trim((string) $section->sec_name)))
-            ->count();
+        // Departments in the dean's college and how many have plotted loads this term
+        $collegeDepartments = $programs;
+        $departmentsWithPlots = $semester
+            ? $collegeDepartments->filter(function ($program) use ($semester) {
+                return Study_Load::where('sl_sem_id', $semester->sem_id)
+                    ->whereHas('section', fn ($q) => $q->where('sec_dept_id', $program->dept_id))
+                    ->exists();
+            })->count()
+            : 0;
+
+        $totalSections = $semester
+            ? Section::query()
+                ->whereIn('sec_dept_id', $departmentIds)
+                ->where('sec_sem_id', $semester->sem_id)
+                ->count()
+            : 0;
 
         $weekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
         $collegeSchedules = Schedule::query()
@@ -406,6 +420,7 @@ class DeanDashboardController extends Controller
             'deptSummary',
             'subjectsTotal',
             'subjectsPlotted',
+            'departmentsWithPlots',
             'weeklyScheduleCounts',
             'topFaculty',
             'topFacultySchedules',
@@ -414,7 +429,8 @@ class DeanDashboardController extends Controller
             'scheduledApprovedCount',
             'pendingDeptCount',
             'recentActivity',
-            'greetingName'
+            'greetingName',
+            'collegeDepartments',
         ));
     }
 

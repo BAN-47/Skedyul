@@ -76,6 +76,18 @@ class DeanCourseController extends Controller
                 })
                 ->orderBy('course_code')
                 ->get();
+
+            // Attach the matching reference row id to each referenced course
+            $referenceIds = \App\Models\CourseReference::query()
+                ->where('dept_id', $selectedProgramId)
+                ->where('year_level', (int) $selectedYearLevel)
+                ->where('semester', (int) $selectedSemester)
+                ->get()
+                ->keyBy('course_id');
+
+            $referencedCourses->each(function ($course) use ($referenceIds) {
+                $course->setAttribute('reference_id', $referenceIds->get($course->course_id)?->id);
+            });
         }
 
         return view('dean.courses', compact(
@@ -89,6 +101,81 @@ class DeanCourseController extends Controller
             'courses',
             'referencedCourses'
         ));
+    }
+
+    /** All colleges with their departments, for the "Fetch Course" cascading dropdowns. */
+    public function colleges()
+    {
+        return response()->json(
+            \App\Models\College::with('programs')
+                ->orderBy('college_name')
+                ->get(['college_id', 'college_name'])
+        );
+    }
+
+    /** Courses owned by a department (any college), used by the fetch modal. */
+    public function departmentCourses(string $deptId)
+    {
+        return response()->json(
+            Course::query()
+                ->where('course_dept_id', $deptId)
+                ->where(fn ($q) => $q->where('course_is_active', true)->orWhereNull('course_is_active'))
+                ->orderBy('course_code')
+                ->get(['course_id', 'course_code', 'course_name', 'course_units', 'course_year_level', 'course_semester'])
+        );
+    }
+
+    /** Reference a course from another department into one of the dean's programs. */
+    public function storeReference(Request $request)
+    {
+        $dean = Dean::query()->where('dean_usr_id', Auth::id())->firstOrFail();
+        $collegeId = $dean->dean_college_id;
+        abort_unless($collegeId, 403, 'Your dean account is not assigned to a college.');
+
+        $data = $request->validate([
+            'course_id'  => 'required|uuid|exists:course,course_id',
+            'dept_id'    => ['required', Rule::exists('department', 'dept_id')->where('dept_college_id', $collegeId)],
+            'year_level' => 'required|integer|min:1|max:4',
+            'semester'   => 'required|integer|in:1,2',
+        ]);
+
+        $exists = \App\Models\CourseReference::query()
+            ->where('course_id', $data['course_id'])
+            ->where('dept_id', $data['dept_id'])
+            ->where('year_level', $data['year_level'])
+            ->where('semester', $data['semester'])
+            ->exists();
+
+        if ($exists) {
+            return back()->with('error', 'That course is already referenced for this program and term.');
+        }
+
+        \App\Models\CourseReference::create([
+            'id'         => (string) \Illuminate\Support\Str::uuid(),
+            'course_id'  => $data['course_id'],
+            'dept_id'    => $data['dept_id'],
+            'year_level' => $data['year_level'],
+            'semester'   => $data['semester'],
+        ]);
+
+        return back()->with('success', 'Course fetched into your program.');
+    }
+
+    /** Remove a reference (never deletes the owner's course). */
+    public function destroyReference(string $id)
+    {
+        $dean = Dean::query()->where('dean_usr_id', Auth::id())->firstOrFail();
+        $collegeId = $dean->dean_college_id;
+        abort_unless($collegeId, 403, 'Your dean account is not assigned to a college.');
+
+        $reference = \App\Models\CourseReference::query()
+            ->where('id', $id)
+            ->whereHas('department', fn ($q) => $q->where('dept_college_id', $collegeId))
+            ->firstOrFail();
+
+        $reference->delete();
+
+        return back()->with('success', 'Course reference removed.');
     }
 
     public function update(Request $request, string $course, CourseDeletionService $courseDeletion)

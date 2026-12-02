@@ -159,9 +159,16 @@ class PbsController extends Controller
             ? $request->query('section_year', 'all')
             : 'all';
 
-        // Sections for all departments in college (so department switcher in modal works)
+        // Sections for all departments in college (so department switcher in modal works).
+        // Scope to the active academic year so archived sections from previous
+        // years never appear as duplicates of the current offering.
+        $activeAcademicYearId = \App\Models\AcademicYear::query()
+            ->where('ay_is_active', true)
+            ->value('ay_id');
+
         $sections = Section::query()
             ->whereIn('sec_dept_id', $allDepartments->pluck('dept_id'))
+            ->when($activeAcademicYearId, fn ($q) => $q->where('sec_ay_id', $activeAcademicYearId))
             ->orderBy('sec_name')
             ->get();
 

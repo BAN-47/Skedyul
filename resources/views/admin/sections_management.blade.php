@@ -405,9 +405,13 @@
             const nextButton = document.getElementById('section-next');
             let currentPage = 0;
             let filteredRows = rows;
+            let pageCount = 1;
 
             function renderPage() {
-                const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+                pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+                // Clamp the page so we never point past the last page
+                currentPage = Math.min(currentPage, pageCount - 1);
+                currentPage = Math.max(0, currentPage);
                 const start = currentPage * pageSize;
                 const end = Math.min(start + pageSize, filteredRows.length);
                 const visibleRows = new Set(filteredRows.slice(start, end));

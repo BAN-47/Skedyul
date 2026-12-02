@@ -458,19 +458,12 @@ class DeanDepartmentController extends Controller
             $programsData = [];
 
             foreach ($programs as $progIndex => $prog) {
-                $facultyIds = Study_Load::whereHas('subject', fn($q) => $q->where('course_dept_id', $prog->dept_id))
-                    ->when($semester, fn($q) => $q->where('sl_sem_id', $semester->sem_id))
-                    ->pluck('sl_fac_id')
-                    ->unique();
-
-                // Faculty statically assigned to this program (fac_prog_id), even
-                // with no study_load record yet this semester
-                $staticFacultyIds = Faculty::where('fac_is_placeholder', false)
-                    ->where('fac_dept_id', $prog->dept_id)->pluck('fac_id');
-
-                $facultyIds = $facultyIds->merge($staticFacultyIds)->unique();
-
-                $progFaculty = Faculty::where('fac_is_placeholder', false)->whereIn('fac_id', $facultyIds)->get();
+                // Faculty belonging to this program = their *home* department.
+                // Teaching a section here from another program must not inflate
+                // the headcount (this previously merged Study_Load faculty in).
+                $progFaculty = Faculty::where('fac_is_placeholder', false)
+                    ->where('fac_dept_id', $prog->dept_id)
+                    ->get();
 
                 $progFacultyRows = $progFaculty->map(function ($f) use ($loadsByFaculty, $hoursByFaculty) {
                     $hasWorkload = $loadsByFaculty->has($f->fac_id);
@@ -495,9 +488,14 @@ class DeanDepartmentController extends Controller
                     : 0;
                 $progLoadPct = min(100, round(($progAvgLoad / self::FULL_TIME_MAX_HOURS) * 100));
 
-                // Section ownership is tied to the department; count all years and semesters for the overview.
-                $progSectionCount = Section::where('sec_dept_id', $prog->dept_id)->count();
-                $activeFacultyCount = Faculty::whereIn('fac_id', $facultyIds)->whereHas('user', fn($query) => $query->where('usr_is_active', true))->count();
+                // Sections for the current academic year only — archived years
+                // would otherwise be counted as if they were current offerings.
+                $progSectionCount = Section::where('sec_dept_id', $prog->dept_id)
+                    ->when($academicYear, fn ($q) => $q->where('sec_ay_id', $academicYear->ay_id))
+                    ->count();
+                $activeFacultyCount = $progFaculty
+                    ->filter(fn ($f) => (bool) $f->user?->usr_is_active)
+                    ->count();
                 $plottedCourseCount = Study_Load::whereHas('subject', fn($query) => $query->where('course_dept_id', $prog->dept_id))
                     ->when($semester, fn($query) => $query->where('sl_sem_id', $semester->sem_id))
                     ->distinct('sl_course_id')->count('sl_course_id');

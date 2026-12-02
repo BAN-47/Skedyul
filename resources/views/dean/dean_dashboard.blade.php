@@ -91,9 +91,9 @@
                     </div>
                     <div class="stat-card">
                         <div class="stat-card-bar bg-amber-600"></div>
-                        <div class="stat-label">Subjects Plotted</div>
-                        <div class="stat-value">{{ $subjectsPlotted ?? 0 }}</div>
-                        <div class="stat-sub">of {{ $subjectsTotal ?? 0 }} current-semester subjects</div>
+                        <div class="stat-label">Departments Plotted</div>
+                        <div class="stat-value">{{ $departmentsWithPlots ?? 0 }}</div>
+                        <div class="stat-sub">of {{ count($collegeDepartments ?? []) }} active departments</div>
                     </div>
                     <div class="stat-card">
                         <div class="stat-card-bar bg-violet-600"></div>

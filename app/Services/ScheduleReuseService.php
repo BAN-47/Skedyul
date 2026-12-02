@@ -696,6 +696,20 @@ class ScheduleReuseService
 
     private function createDestinationSection(Section $source, object $destination): Section
     {
+        // Never create a duplicate. Section identity within a term is
+        // (dept, name, year level); if one already exists, reuse it.
+        $existing = Section::query()
+            ->where('sec_dept_id', $source->sec_dept_id)
+            ->where('sec_ay_id', $destination->sem_ay_id)
+            ->where('sec_sem_id', $destination->sem_id)
+            ->where('sec_year_level', $source->sec_year_level)
+            ->whereRaw('lower(trim(sec_name)) = ?', [mb_strtolower(trim((string) $source->sec_name))])
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
         return Section::create([
             'sec_dept_id' => $source->sec_dept_id,
             'sec_ay_id' => $destination->sem_ay_id,

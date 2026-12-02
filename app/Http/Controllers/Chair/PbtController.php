@@ -268,7 +268,12 @@ class PbtController extends Controller
 
             'allDepartments'   => $allDepartments,
             'selectedDeptId'   => $request->query('department', $deptId),
-            'sections'         => Section::whereIn('sec_dept_id', $allDepartments->pluck('dept_id'))->orderBy('sec_name')->get(),
+            'sections'         => Section::whereIn('sec_dept_id', $allDepartments->pluck('dept_id'))
+                ->when(
+                    \App\Models\AcademicYear::query()->where('ay_is_active', true)->value('ay_id'),
+                    fn ($q, $ayId) => $q->where('sec_ay_id', $ayId)
+                )
+                ->orderBy('sec_name')->get(),
             'categories'       => Course::query()
                 ->whereNotNull('course_category')
                 ->where('course_category', '!=', '')

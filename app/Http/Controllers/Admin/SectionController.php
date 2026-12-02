@@ -73,12 +73,20 @@ class SectionController extends Controller
             'shift' => in_array($shift, ['day', 'evening'], true) ? $shift : '',
         ];
 
+        $activeAcademicYear = AcademicYear::query()->where('ay_is_active', true)->first();
+        $activeSemester = Semester::query()->where('sem_is_active', true)->first();
+
+        // Sections are only meaningful within their academic year. Filtering by
+        // the active *semester* record is unsafe because the semesters table
+        // has one row per AY (e.g. "1st Semester" repeated per year) and
+        // sections may be attached to a sibling row of the same term.
         $sectionsQuery = Section::query()
             ->with(['program.department', 'academicYear', 'semester'])
             ->when($collegeId, fn ($query) => $query->whereHas(
                 'program',
                 fn ($programQuery) => $programQuery->where('dept_college_id', $collegeId)
             ))
+            ->when($activeAcademicYear, fn ($query) => $query->where('sec_ay_id', $activeAcademicYear->ay_id))
             ->when($filters['department'], fn ($query, $departmentId) => $query->where('sec_dept_id', $departmentId))
             ->when($filters['year_level'], fn ($query, $yearLevel) => $query->where('sec_year_level', $yearLevel))
             ->when($filters['shift'] !== '', fn ($query) => $query->where(
@@ -97,8 +105,6 @@ class SectionController extends Controller
             ->get();
         $academicYears = AcademicYear::query()->orderByDesc('ay_academic_year')->get();
         $semesters = Semester::query()->with('academicYear')->orderBy('sem_name')->get();
-        $activeAcademicYear = $academicYears->firstWhere('ay_is_active', true);
-        $activeSemester = $semesters->firstWhere('sem_is_active', true);
 
         return view('admin.sections', [
             'sections' => $sections,

@@ -56,6 +56,15 @@ Route::middleware(['auth', 'role:dean', 'audit.activity'])
         Route::delete('/courses/{course}', [DeanCourseController::class, 'destroy'])
             ->name('courses.destroy');
 
+        Route::post('/course-references', [DeanCourseController::class, 'storeReference'])
+            ->name('course_references.store');
+        Route::delete('/course-references/{id}', [DeanCourseController::class, 'destroyReference'])
+            ->name('course_references.destroy');
+        Route::get('/course-references/colleges', [DeanCourseController::class, 'colleges'])
+            ->name('course_references.colleges');
+        Route::get('/course-references/courses/{deptId}', [DeanCourseController::class, 'departmentCourses'])
+            ->name('course_references.courses');
+
         Route::get('/sections', [SectionController::class, 'deanIndex'])
             ->name('sections');
 

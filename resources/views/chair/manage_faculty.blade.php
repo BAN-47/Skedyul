@@ -797,11 +797,14 @@
                     const employment = employmentFilter.value;
                     const designation = designationFilter.value;
                     const status = statusFilter.value;
+                    const query = document.getElementById('faculty-load-search').value.toLowerCase();
                     const matches = rows.filter(row =>
                         (employment === 'all' || row.dataset.employment === employment) &&
                         (accountStatus === 'all' || row.dataset.accountStatus === accountStatus) &&
                         (designation === 'all' || (designation === 'designated' ? row.dataset.designated === '1' : row.dataset.designated === '0')) &&
-                        (status === 'all' || row.dataset.loadStatus === status));
+                        (status === 'all' || row.dataset.loadStatus === status) &&
+                        (!query || (row.dataset.search || '').includes(query))
+                    );
                     const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
                     page = Math.min(page, pageCount - 1);
                     const start = page * pageSize;
@@ -818,6 +821,7 @@
                 employmentFilter.addEventListener('change', () => { page = 0; render(); });
                 designationFilter.addEventListener('change', () => { page = 0; render(); });
                 statusFilter.addEventListener('change', () => { page = 0; render(); });
+                document.getElementById('faculty-load-search').addEventListener('input', () => { page = 0; render(); });
                 accountStatusButtons.forEach(button => button.addEventListener('click', () => {
                     accountStatus = button.dataset.accountStatus;
                     accountStatusButtons.forEach(option => {
