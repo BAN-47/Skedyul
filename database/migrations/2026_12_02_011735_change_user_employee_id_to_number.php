@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('faculty', function (Blueprint $table) {
-            DB::statement('ALTER TABLE faculty MODIFY COLUMN usr_employee_id INT(255) NOT NULL');
+            DB::statement('ALTER TABLE faculty MODIFY COLUMN fac_employee_id INT(255) NOT NULL');
         });
     }
 
@@ -22,7 +22,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('faculty', function (Blueprint $table) {
-            DB::statement('ALTER TABLE faculty MODIFY COLUMN usr_employee_id VARCHAR(255) NOT NULL');
+            DB::statement('ALTER TABLE faculty MODIFY COLUMN fac_employee_id VARCHAR(255) NOT NULL');
         });
     }
 };
