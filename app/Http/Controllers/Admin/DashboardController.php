@@ -143,6 +143,7 @@ class DashboardController extends Controller
         $totalRooms     = $allRooms->count();
         $roomsOccupied  = $allRooms->whereIn('room_id', $roomsInUseIds)->count();
         $roomsAvailable = $totalRooms - $roomsOccupied;
+        $roomsInUse     = $roomsOccupied;
 
         $roomBookings = Schedule::query()
             ->select('sch_room_id', DB::raw('COUNT(*) as booking_count'))
