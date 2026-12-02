@@ -48,6 +48,8 @@ Route::middleware(['auth', 'role:dean', 'audit.activity'])
             ->name('departments.faculty.store');
         Route::put('/departments/{id}/faculty/{faculty}', [DeanDepartmentController::class, 'updateFaculty'])
             ->name('departments.faculty.update');
+        Route::delete('/departments/{id}/faculty/{faculty}', [DeanDepartmentController::class, 'detachFaculty'])
+            ->name('departments.faculty.destroy');
 
         Route::get('/courses', [DeanCourseController::class, 'index'])
             ->name('courses');

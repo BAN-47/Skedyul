@@ -67,16 +67,49 @@ class DeanDepartmentController extends Controller
         return back()->with('success', 'Department updated.');
     }
 
-    public function destroyDepartment(string $id)
+    /**
+     * Remove a faculty member from a department without deleting their account.
+     * fac_dept_id is nullable, so the faculty profile simply becomes
+     * "Unassigned" while the user login, profile and history stay intact.
+     */
+    public function detachFaculty(Request $request, string $id, string $facultyId)
     {
         $college = $this->assignedCollege();
         $department = Departments::where('dept_college_id', $college->college_id)->findOrFail($id);
+        $faculty = Faculty::where('fac_college_id', $college->college_id)
+            ->where('fac_dept_id', $department->dept_id)
+            ->where('fac_is_placeholder', false)
+            ->with('user')
+            ->findOrFail($facultyId);
+
+        if ($faculty->user && $faculty->user->usr_role === 'department_chair') {
+            return back()->with('error', $faculty->full_name . ' is this department\'s chair. Unassign the chair role first.');
+        }
+
+        $faculty->update(['fac_dept_id' => null]);
+        AuditActivityLogger::record($request->user(), 'Removed faculty from department', 'faculty', 'Removed ' . $faculty->full_name . ' from ' . $department->dept_code . '. The faculty account was kept without a department assignment.', $request->ip(), $faculty->fac_id);
+
+        return redirect()
+            ->route('dean.departments', ['department_id' => $department->dept_id])
+            ->with('success', $faculty->full_name . ' was removed from ' . $department->dept_code . '. Their account remains active with no department assignment.');
+    }
+
+    public function destroyDepartment(Request $request, string $id)
+    {
+        $college = $this->assignedCollege();
+        $department = Departments::where('dept_college_id', $college->college_id)->findOrFail($id);
+
+        // Faculty are released, not deleted: they keep their accounts and
+        // simply show "no department" afterwards.
+        $linkedFaculty = Faculty::where('fac_dept_id', $department->dept_id)
+            ->where('fac_is_placeholder', false)
+            ->get();
+
+        // Records that cannot exist without a department still block deletion.
         foreach (
             [
-                'faculty' => 'fac_dept_id',
                 'course' => 'course_dept_id',
                 'section' => 'sec_dept_id',
-                'department_chair' => 'dc_dept_id',
                 'schedule_submission' => 'schsub_dept_id',
                 'dean' => 'dean_dept_id',
             ] as $table => $column
@@ -85,13 +118,36 @@ class DeanDepartmentController extends Controller
                 Schema::hasTable($table) && Schema::hasColumn($table, $column)
                 && DB::table($table)->where($column, $department->dept_id)->exists()
             ) {
-                return back()->with('error', 'This department is still linked to faculty, courses, sections, a Chair, or submissions. Remove or move those records first.');
+                return back()->with('error', 'This department still has courses, sections, or submissions linked to it. Move or remove those records first.');
             }
         }
 
-        $department->delete();
+        DB::transaction(function () use ($department, $linkedFaculty, $request): void {
+            // Detach any chair and restore their faculty role before leaving the department.
+            $chair = Dept_Chair::where('dc_dept_id', $department->dept_id)->first();
+            if ($chair) {
+                $formerUser = User::find($chair->dc_usr_id);
+                $this->writeChairHistory($department->dept_id, $chair->dc_usr_id, null, 'unassigned', $formerUser?->usr_name, null, $request->user()->usr_name);
+                Dept_Chair::where('dc_id', $chair->dc_id)->delete();
+                if ($formerUser && $formerUser->usr_role === 'department_chair') {
+                    $formerUser->update(['usr_role' => 'faculty']);
+                }
+                if ($formerUser) {
+                    Faculty::where('fac_usr_id', $formerUser->usr_id)
+                        ->update(['fac_special_position' => null, 'fac_special_position_max_hours' => null]);
+                }
+            }
 
-        return back()->with('success', 'Department permanently deleted.');
+            Faculty::where('fac_dept_id', $department->dept_id)
+                ->where('fac_is_placeholder', false)
+                ->update(['fac_dept_id' => null]);
+
+            $department->delete();
+        });
+
+        AuditActivityLogger::record($request->user(), 'Deleted department', 'department', 'Deleted department ' . $department->dept_code . '. ' . $linkedFaculty->count() . ' faculty member(s) were released and now have no department assignment.', $request->ip(), $department->dept_id);
+
+        return redirect()->route('dean.departments')->with('success', 'Department ' . $department->dept_code . ' deleted. Its ' . $linkedFaculty->count() . ' faculty member(s) were released and now have no department assignment.');
     }
 
     /** Assign a faculty member as this department's chair, keeping the former assignment in history. */

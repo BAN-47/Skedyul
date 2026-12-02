@@ -286,22 +286,31 @@
                                                         $member->fac_college_id === $assignedCollege->college_id &&
                                                             $member->fac_dept_id === $selectedDepartment->dept_id &&
                                                             $member->user)
-                                                        <button type="button" class="topbar-btn btn-secondary"
-                                                            onclick="showFacultyEdit(this)"
-                                                            data-faculty-id="{{ $member->fac_id }}"
-                                                            data-dept-id="{{ $member->fac_dept_id }}"
-                                                            data-first="{{ $member->fac_first_name }}"
-                                                            data-middle="{{ $member->fac_middle_name }}"
-                                                            data-last="{{ $member->fac_last_name }}"
-                                                            data-suffix="{{ $member->fac_suffix }}"
-                                                            data-email="{{ $member->user->usr_email }}"
-                                                            data-active="{{ $member->user->usr_is_active ? '1' : '0' }}"
-                                                            data-employee="{{ $member->fac_employee_id }}"
-                                                            data-rank="{{ $member->fac_rank }}"
-                                                            data-employment="{{ $member->fac_employment_type }}"
-                                                            data-position="{{ $member->fac_special_position }}"
-                                                            data-phone="{{ $member->fac_phone_number }}"
-                                                            data-address="{{ $member->fac_address }}">Edit</button>
+                                                        <div class="flex items-center gap-1">
+                                                            <button type="button" class="topbar-btn btn-secondary"
+                                                                onclick="showFacultyEdit(this)"
+                                                                data-faculty-id="{{ $member->fac_id }}"
+                                                                data-dept-id="{{ $member->fac_dept_id }}"
+                                                                data-first="{{ $member->fac_first_name }}"
+                                                                data-middle="{{ $member->fac_middle_name }}"
+                                                                data-last="{{ $member->fac_last_name }}"
+                                                                data-suffix="{{ $member->fac_suffix }}"
+                                                                data-email="{{ $member->user->usr_email }}"
+                                                                data-active="{{ $member->user->usr_is_active ? '1' : '0' }}"
+                                                                data-employee="{{ $member->fac_employee_id }}"
+                                                                data-rank="{{ $member->fac_rank }}"
+                                                                data-employment="{{ $member->fac_employment_type }}"
+                                                                data-position="{{ $member->fac_special_position }}"
+                                                                data-phone="{{ $member->fac_phone_number }}"
+                                                                data-address="{{ $member->fac_address }}">Edit</button>
+                                                            <form method="POST"
+                                                                action="{{ route('dean.departments.faculty.destroy', [$selectedDepartment->dept_id, $member->fac_id]) }}"
+                                                                onsubmit="return confirm('Remove {{ addslashes($member->full_name) }} from {{ addslashes($selectedDepartment->dept_code) }}? Their account and schedules will stay intact, but they will have no department assignment.');"
+                                                                class="inline">
+                                                                @csrf @method('DELETE')
+                                                                <button type="submit" class="topbar-btn btn-secondary text-rose-700" title="Remove from department">Remove</button>
+                                                            </form>
+                                                        </div>
                                                     @else<span class="text-xs text-slate-400">View Only</span>
                                                     @endif
                                                 </td>
@@ -1170,6 +1179,8 @@
 
                     <div class="toast" id="toast"><span id="toast-msg"></span></div>
 
+                    <form id="delete-department-form" method="POST" style="display:none;">@csrf @method('DELETE')</form>
+
                     <script>
                         function doLogin() {
                             document.getElementById('screen-login').classList.remove('active');
@@ -1458,7 +1469,7 @@
 
                             grid.innerHTML = programs.map(p => `
     <div class="dept-card" onclick="openProgram('${p.deptKey}','${p.progKey}')">
-      <div class="dept-card-header"><div><div class="dept-card-code" style="color:${p.color}">${p.code}</div><div class="dept-card-name">${p.name}</div></div><span class="dept-card-arrow">›</span></div>
+      <div class="dept-card-header"><div><div class="dept-card-code" style="color:${p.color}">${p.code}</div><div class="dept-card-name">${p.name}</div></div><div style="display:flex;align-items:center;gap:8px;"><button type="button" class="topbar-btn btn-secondary text-rose-700" style="padding:4px 8px;font-size:12px;" onclick="event.stopPropagation();deleteDepartmentCard('${p.deptKey}','${p.progKey}','${p.code}')" title="Delete department">🗑️</button><span class="dept-card-arrow">›</span></div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
         <div style="background:var(--grey);border-radius:8px;padding:10px;text-align:center;"><div style="font-size:20px;font-weight:800;">${p.facultyCount}</div><div style="font-size:11px;color:var(--text3)">Faculty</div></div>
         <div style="background:var(--grey);border-radius:8px;padding:10px;text-align:center;"><div style="font-size:20px;font-weight:800;">${p.sections}</div><div style="font-size:11px;color:var(--text3)">Sections</div></div>
@@ -1470,6 +1481,17 @@
 
                         // Put the selected program's management tools inside its detail view.
                         const selectedProgramId = @json($selectedDepartment?->dept_id);
+                        const departmentDestroyBase = @json(url('dean/departments'));
+
+                        function deleteDepartmentCard(deptKey, progKey, code) {
+                            if (!confirm(`Delete ${code} permanently? Any faculty assigned to it will be released (no department assigned). Courses or sections still linked to it will block deletion.`)) {
+                                return;
+                            }
+                            const form = document.getElementById('delete-department-form');
+                            form.action = `${departmentDestroyBase}/${encodeURIComponent(progKey)}`;
+                            form.submit();
+                        }
+
                         document.addEventListener('DOMContentLoaded', () => {
                             renderProgramList();
                             const tools = document.getElementById('selected-program-tools');
