@@ -92,7 +92,6 @@ class PbtExportController extends Controller
         $chair = $this->chair();
 
         $validated = $request->validate([
-            'faculty_id' => ['required', 'uuid', 'exists:faculty,fac_id'],
             'semester' => ['nullable', 'uuid', 'exists:semester,sem_id'],
         ]);
 
