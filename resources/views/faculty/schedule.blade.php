@@ -126,7 +126,7 @@
                                 Preview PBT Export
                             </a>
                         @else
-                            <span class="text-sm text-slate-500">Your PBT will appear after the Dean approves it.</span>
+                            <span class="text-sm text-slate-500">PBT export will be available after the Dean approves your PBT.</span>
                         @endif
 
 
@@ -358,7 +358,7 @@
 
                     @if ($schedules->isEmpty())
                         <div class="border-t border-slate-100 px-4 py-3 text-center text-[12px] text-slate-500">
-                            {{ !$activeSemester ? 'There is no active semester.' : (!$pbtApproved ? 'Your PBT is hidden until the Dean approves the current schedule.' : 'No ' . $shift . '-shift classes are assigned to you this semester.') }}
+                            {{ !$activeSemester ? 'There is no active semester.' : (!$scheduleVisible ? 'Your schedule is hidden until the Dean approves your PBT or the PBS for your section.' : 'No ' . $shift . '-shift classes are assigned to you this semester.') }}
                         </div>
                     @endif
                 </section>

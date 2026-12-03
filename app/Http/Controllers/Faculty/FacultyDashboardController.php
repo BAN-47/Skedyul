@@ -97,8 +97,14 @@ class FacultyDashboardController extends Controller
                 (string) $activeSemester->sem_id
             )
             : false;
+        $scheduleVisible = $pbtApproved || ($activeSemester
+            ? app(FacultyPbtApproval::class)->isApprovedByPbs(
+                (string) $faculty->fac_id,
+                (string) $activeSemester->sem_id
+            )
+            : false);
 
-        $schedules = $pbtApproved
+        $schedules = $scheduleVisible
             ? Schedule::with(['subject', 'section', 'room'])
             ->where('sch_fac_id', $faculty->fac_id)
             ->where('sch_is_active', true)

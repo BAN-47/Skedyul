@@ -66,11 +66,17 @@ class FacultyScheduleController extends Controller
                 (string) $activeSemester->sem_id
             )
             : false;
+        $scheduleVisible = $pbtApproved || ($activeSemester
+            ? app(FacultyPbtApproval::class)->isApprovedByPbs(
+                (string) $faculty->fac_id,
+                (string) $activeSemester->sem_id
+            )
+            : false);
 
         $allSchedules = Schedule::with(['subject', 'section', 'room'])
             ->where('sch_fac_id', $faculty->fac_id)
             ->where('sch_is_active', true)
-            ->when(!$pbtApproved, fn($query) => $query->whereRaw('1 = 0'))
+            ->when(!$scheduleVisible, fn($query) => $query->whereRaw('1 = 0'))
             ->when(
                 $activeSemester,
                 fn($query) => $query->where('sch_sem_id', $activeSemester->sem_id),
@@ -94,7 +100,7 @@ class FacultyScheduleController extends Controller
                 fn($q) => $q->whereRaw('1 = 0')
             )
             ->where('sch_is_active', true)
-            ->when(!$pbtApproved, fn($query) => $query->whereRaw('1 = 0'))
+            ->when(!$scheduleVisible, fn($query) => $query->whereRaw('1 = 0'))
             ->whereHas('studyLoad', fn($q) => $q->where('sl_fac_id', $faculty->fac_id))
             ->where(function ($query) use ($shiftKey) {
                 if ($shiftKey === 'evening') {
@@ -111,7 +117,7 @@ class FacultyScheduleController extends Controller
             ->get();
 
         $studyLoads = Study_Load::where('sl_fac_id', $faculty->fac_id)
-            ->when(!$pbtApproved, fn($query) => $query->whereRaw('1 = 0'))
+            ->when(!$scheduleVisible, fn($query) => $query->whereRaw('1 = 0'))
             ->when(
                 $activeSemester,
                 fn($q) => $q->where('sl_sem_id', $activeSemester->sem_id),
@@ -198,7 +204,8 @@ class FacultyScheduleController extends Controller
             'days',
             'shift',
             'signatories',
-            'pbtApproved'
+            'pbtApproved',
+            'scheduleVisible'
         ));
     }
 }
