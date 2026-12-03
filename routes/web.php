@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\InstitutionController;
 use App\Http\Controllers\Admin\AcademicYearController;
 use App\Http\Controllers\Admin\ScheduleArchiveController;
 use App\Http\Controllers\Admin\SectionController;
+use App\Http\Controllers\Admin\FacultyCsvImportController;
 
 // Models
 use App\Models\AcademicYear;
@@ -194,6 +195,21 @@ Route::middleware(['auth', 'audit.activity'])->group(function () {
 */
 
 Route::prefix('admin')->middleware(['auth', 'role:system_admin', 'audit.activity'])->group(function () {
+
+    Route::get('/faculty-import', [FacultyCsvImportController::class, 'index'])
+        ->name('admin.faculty-import');
+    Route::get('/faculty-import/template', [FacultyCsvImportController::class, 'template'])
+        ->name('admin.faculty-import.template');
+    Route::post('/faculty-import/preview', [FacultyCsvImportController::class, 'preview'])
+        ->name('admin.faculty-import.preview');
+    Route::post('/faculty-import/commit', [FacultyCsvImportController::class, 'commit'])
+        ->name('admin.faculty-import.commit');
+    Route::get('/faculty-import/credentials', [FacultyCsvImportController::class, 'credentials'])
+        ->name('admin.faculty-import.credentials');
+    Route::get('/faculty-import/errors', [FacultyCsvImportController::class, 'errors'])
+        ->name('admin.faculty-import.errors');
+    Route::post('/faculty-import/cancel', [FacultyCsvImportController::class, 'cancel'])
+        ->name('admin.faculty-import.cancel');
 
     Route::post('/notifications/announcement', [NotifController::class, 'sendAnnouncement'])
         ->name('admin.notifications.announcement');

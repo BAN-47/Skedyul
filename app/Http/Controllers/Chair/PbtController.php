@@ -270,8 +270,16 @@ class PbtController extends Controller
             'selectedDeptId'   => $request->query('department', $deptId),
             'sections'         => Section::whereIn('sec_dept_id', $allDepartments->pluck('dept_id'))
                 ->when(
-                    \App\Models\AcademicYear::query()->where('ay_is_active', true)->value('ay_id'),
-                    fn ($q, $ayId) => $q->where('sec_ay_id', $ayId)
+                    $selectedAcademicYearId,
+                    function ($query, $ayId) use ($activeSem) {
+                        $query->where(function ($sectionQuery) use ($ayId, $activeSem) {
+                            $sectionQuery->where('sec_ay_id', $ayId);
+                            if ($activeSem?->sem_id) {
+                                // Include sections whose semester link is correct even if their year link is stale.
+                                $sectionQuery->orWhere('sec_sem_id', $activeSem->sem_id);
+                            }
+                        });
+                    }
                 )
                 ->orderBy('sec_name')->get(),
             'categories'       => Course::query()

@@ -22,9 +22,16 @@ class FacultyDashboardController extends Controller
         $activeSemester = Semester::with('academicYear')->where('sem_is_active', true)->first();
 
         $facultyLoads = Study_Load::where('sl_fac_id', $faculty->fac_id)
-            ->when($activeSemester, fn($q) => $q->where('sl_sem_id', $activeSemester->sem_id))
-            ->with('subject')
+            ->when(
+                $activeSemester,
+                fn($query) => $query->where('sl_sem_id', $activeSemester->sem_id),
+                fn($query) => $query->whereRaw('1 = 0')
+            )
+            ->with(['subject', 'section'])
             ->get();
+        $loadShift = fn ($load) => $load->section?->sec_is_evening
+            ? 'evening'
+            : ($load->sl_shift ?: 'day');
         if ($faculty->fac_employment_type === 'part_time') {
             $dayHours = (float) $facultyLoads->sum(fn($load) => \App\Services\ScheduleAssignmentService::courseHours($load->subject));
             $eveningHours = 0;
@@ -33,15 +40,56 @@ class FacultyDashboardController extends Controller
             $totalHours = $dayHours;
             $maxHours = 30;
         } else {
-            $dayHours = (float) $facultyLoads->where('sl_shift', 'day')
+            $dayHours = (float) $facultyLoads->filter(fn ($load) => $loadShift($load) === 'day')
                 ->sum(fn($load) => \App\Services\ScheduleAssignmentService::courseHours($load->subject));
-            $eveningHours = (float) $facultyLoads->where('sl_shift', 'evening')
+            $eveningHours = (float) $facultyLoads->filter(fn ($load) => $loadShift($load) === 'evening')
                 ->sum(fn($load) => \App\Services\ScheduleAssignmentService::courseHours($load->subject));
             $dayMaxHours = \App\Services\ScheduleAssignmentService::facultyMaxHours($faculty, 'day');
             $eveningMaxHours = \App\Services\ScheduleAssignmentService::facultyMaxHours($faculty, 'evening');
             $totalHours = $dayHours + $eveningHours;
             $maxHours = $dayMaxHours + $eveningMaxHours;
         }
+
+        // Keep the dashboard's subject panel semester-specific so faculty can
+        // compare both terms in the active academic year.
+        $semesterYearId = $activeSemester?->sem_ay_id;
+        $dashboardSemesters = $semesterYearId
+            ? Semester::where('sem_ay_id', $semesterYearId)
+                ->whereIn('sem_name', ['1st Semester', '2nd Semester'])
+                ->orderByRaw("CASE WHEN sem_name = '1st Semester' THEN 0 ELSE 1 END")
+                ->get()
+            : collect();
+        $dashboardLoads = $dashboardSemesters->isNotEmpty()
+            ? Study_Load::where('sl_fac_id', $faculty->fac_id)
+                ->whereIn('sl_sem_id', $dashboardSemesters->pluck('sem_id'))
+                ->with(['subject', 'section'])
+                ->get()
+            : collect();
+        $semesterPanels = $dashboardSemesters->map(function ($semester) use ($dashboardLoads, $faculty, $loadShift) {
+            $loads = $dashboardLoads->where('sl_sem_id', $semester->sem_id);
+            $subjects = $loads->pluck('subject')->filter()->unique('course_id')->values();
+            if ($faculty->fac_employment_type === 'part_time') {
+                $dayHours = (float) $loads->sum(fn ($load) => \App\Services\ScheduleAssignmentService::courseHours($load->subject));
+                $eveningHours = 0.0;
+                $maxHours = 30.0;
+            } else {
+                $dayHours = (float) $loads->filter(fn ($load) => $loadShift($load) === 'day')
+                    ->sum(fn ($load) => \App\Services\ScheduleAssignmentService::courseHours($load->subject));
+                $eveningHours = (float) $loads->filter(fn ($load) => $loadShift($load) === 'evening')
+                    ->sum(fn ($load) => \App\Services\ScheduleAssignmentService::courseHours($load->subject));
+                $maxHours = \App\Services\ScheduleAssignmentService::facultyMaxHours($faculty, 'day')
+                    + \App\Services\ScheduleAssignmentService::facultyMaxHours($faculty, 'evening');
+            }
+
+            return [
+                'name' => $semester->sem_name,
+                'subjects' => $subjects,
+                'totalHours' => $dayHours + $eveningHours,
+                'maxHours' => $maxHours,
+            ];
+        });
+        $selectedPanel = $semesterPanels->firstWhere('name', $activeSemester?->sem_name);
+        $selectedSemesterName = $selectedPanel['name'] ?? $semesterPanels->first()['name'] ?? null;
 
         $pbtApproved = $activeSemester
             ? app(FacultyPbtApproval::class)->isApproved(
@@ -92,7 +140,9 @@ class FacultyDashboardController extends Controller
             'today',
             'greeting',
             'semesterLabel',
-            'activeSemester'
+            'activeSemester',
+            'semesterPanels',
+            'selectedSemesterName'
         ));
     }
 }
