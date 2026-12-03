@@ -76,10 +76,8 @@ class SectionController extends Controller
         $activeAcademicYear = AcademicYear::query()->where('ay_is_active', true)->first();
         $activeSemester = Semester::query()->where('sem_is_active', true)->first();
 
-        // Sections are only meaningful within their academic year. Filtering by
-        // the active *semester* record is unsafe because the semesters table
-        // has one row per AY (e.g. "1st Semester" repeated per year) and
-        // sections may be attached to a sibling row of the same term.
+        // Section identity is stable. Keep the single registry row visible for
+        // the active year, and let the semester choose only which timetable is shown.
         $sectionsQuery = Section::query()
             ->with(['program.department', 'academicYear', 'semester'])
             ->when($collegeId, fn ($query) => $query->whereHas(
@@ -103,14 +101,9 @@ class SectionController extends Controller
             ->when($collegeId, fn ($query) => $query->where('dept_college_id', $collegeId))
             ->orderBy('dept_name')
             ->get();
-        $academicYears = AcademicYear::query()->orderByDesc('ay_academic_year')->get();
-        $semesters = Semester::query()->with('academicYear')->orderBy('sem_name')->get();
-
         return view('admin.sections', [
             'sections' => $sections,
             'programs' => $programs,
-            'academicYears' => $academicYears,
-            'semesters' => $semesters,
             'activeAcademicYear' => $activeAcademicYear,
             'activeSemester' => $activeSemester,
             'routePrefix' => $routePrefix,
@@ -122,17 +115,38 @@ class SectionController extends Controller
     private function storeForRole(Request $request, string $role)
     {
         $collegeId = $this->collegeForRole($role);
-        $validated = $this->validateSection($request, $collegeId);
+        $section = Section::query()
+            ->where('sec_dept_id', $request->input('sec_dept_id'))
+            ->whereRaw('trim(sec_name) = ?', [trim((string) $request->input('sec_name'))])
+            ->first();
+        $validated = $this->validateSection($request, $collegeId, $section);
 
-        Section::create([
-            ...$validated,
-            'sec_no_of_student' => 0,
-            'sec_is_evening' => $request->boolean('sec_is_evening'),
-            'sec_status' => $validated['sec_status'] ?? 'active',
-        ]);
+        if ($section) {
+            $section->update([
+                'sec_dept_id' => $validated['sec_dept_id'],
+                'sec_ay_id' => $validated['sec_ay_id'],
+                'sec_sem_id' => $validated['sec_sem_id'],
+                'sec_name' => $validated['sec_name'],
+                'sec_year_level' => $validated['sec_year_level'],
+                'sec_max_capacity' => $validated['sec_max_capacity'],
+                'sec_status' => $validated['sec_status'] ?? 'active',
+                'sec_is_evening' => $request->boolean('sec_is_evening'),
+            ]);
+            $message = 'Existing section found. Its academic-year details were updated without creating a duplicate section.';
+        } else {
+            $section = Section::create([
+                ...$validated,
+                'sec_no_of_student' => 0,
+                'sec_is_evening' => $request->boolean('sec_is_evening'),
+                'sec_status' => $validated['sec_status'] ?? 'active',
+            ]);
+            $message = 'Section created successfully.';
+        }
+
+        $this->saveAcademicYearDetails($section, $validated, $request->boolean('sec_is_evening'));
 
         return redirect()->route($role === 'dean' ? 'dean.sections' : 'admin.sections')
-            ->with('success', 'Section created successfully.');
+            ->with('success', $message);
     }
 
     private function updateForRole(Request $request, string $id, string $role)
@@ -145,6 +159,7 @@ class SectionController extends Controller
             ...$validated,
             'sec_is_evening' => $request->boolean('sec_is_evening'),
         ]);
+        $this->saveAcademicYearDetails($section, $validated, $request->boolean('sec_is_evening'));
 
         return redirect()->route($role === 'dean' ? 'dean.sections' : 'admin.sections')
             ->with('success', 'Section updated successfully.');
@@ -159,10 +174,15 @@ class SectionController extends Controller
             $section->studyLoads()->exists()
             || $section->schedules()->exists()
             || Section_Subject::query()->where('ssub_sec_id', $section->sec_id)->exists()
+            || (\Illuminate\Support\Facades\Schema::hasTable('schedule_archives')
+                && \Illuminate\Support\Facades\DB::table('schedule_archives')->where('sar_sec_id', $section->sec_id)->exists())
         ) {
             return back()->with('error', 'This section is already used by scheduling records and cannot be deleted.');
         }
 
+        if (\Illuminate\Support\Facades\Schema::hasTable('section_academic_year')) {
+            \Illuminate\Support\Facades\DB::table('section_academic_year')->where('say_sec_id', $section->sec_id)->delete();
+        }
         $section->delete();
 
         return redirect()->route($role === 'dean' ? 'dean.sections' : 'admin.sections')
@@ -173,10 +193,7 @@ class SectionController extends Controller
     {
         $programRule = Rule::exists('department', 'dept_id');
         $uniqueNameRule = Rule::unique('section', 'sec_name')
-            ->where(fn ($query) => $query
-                ->where('sec_dept_id', $request->input('sec_dept_id'))
-                ->where('sec_ay_id', $request->input('sec_ay_id'))
-                ->where('sec_sem_id', $request->input('sec_sem_id')));
+            ->where(fn ($query) => $query->where('sec_dept_id', $request->input('sec_dept_id')));
 
         if ($collegeId) {
             $programRule->where('dept_college_id', $collegeId);
@@ -197,7 +214,7 @@ class SectionController extends Controller
                 'uuid',
                 Rule::exists('semester', 'sem_id')->where('sem_ay_id', $request->input('sec_ay_id')),
             ],
-            'sec_name' => ['required', 'string', 'not_regex:/[<>]/', 'max:50', $uniqueNameRule, 'regex:/^[\p{L}\p{N}-]+$/u'],
+            'sec_name' => ['required', 'string', 'not_regex:/[<>]/', 'max:50', $uniqueNameRule, 'regex:/^[\p{L}\p{N}](?:[\p{L}\p{N} -]*[\p{L}\p{N}])?$/u'],
             'sec_year_level' => ['required', 'not_regex:/[<>]/', 'integer', 'min:1', 'max:5', 'regex:/^[\p{L}\p{N}-]+$/u'],
             'sec_max_capacity' => ['required', 'not_regex:/[<>]/', 'integer', 'min:'.max(1, $studentCount), 'regex:/^[\p{L}\p{N}-]+$/u'],
             'sec_status' => ['required', 'not_regex:/[<>]/', Rule::in(['active', 'inactive']), 'regex:/^[\p{L}\p{N}-]+$/u'],
@@ -205,6 +222,38 @@ class SectionController extends Controller
         ], [
             'not_regex' => 'Angle brackets (< and >) are not allowed. Only use valid alphabetical (A-Z) letters.',
         ]);
+    }
+
+    private function saveAcademicYearDetails(Section $section, array $validated, bool $isEvening): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('section_academic_year')) {
+            return;
+        }
+
+        $query = \Illuminate\Support\Facades\DB::table('section_academic_year')
+            ->where('say_sec_id', $section->sec_id)
+            ->where('say_ay_id', $validated['sec_ay_id']);
+        $values = [
+            'say_dept_id' => $section->sec_dept_id,
+            'say_sec_name' => $section->sec_name,
+            'say_year_level' => $validated['sec_year_level'],
+            'say_no_of_student' => $section->sec_no_of_student,
+            'say_max_capacity' => $validated['sec_max_capacity'],
+            'say_status' => $validated['sec_status'] ?? 'active',
+            'say_is_evening' => $isEvening,
+            'updated_at' => now(),
+        ];
+        if ($query->exists()) {
+            $query->update($values);
+        } else {
+            \Illuminate\Support\Facades\DB::table('section_academic_year')->insert([
+                ...$values,
+                'say_id' => (string) \Illuminate\Support\Str::uuid(),
+                'say_sec_id' => $section->sec_id,
+                'say_ay_id' => $validated['sec_ay_id'],
+                'created_at' => now(),
+            ]);
+        }
     }
 
     private function sectionQuery(?string $collegeId)

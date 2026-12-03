@@ -27,11 +27,13 @@ class ScheduleReuseService
 
         $source = $this->semester($sourceSemesterId);
         $sourceTerm = $source ? self::termNumber((string) $source->sem_name) : null;
-        if (!$source || !$sourceTerm || (bool) ($source->ay_is_active ?? false)) {
+        if (!$source || !$sourceTerm || (bool) $source->sem_is_active
+            || ! DB::getSchemaBuilder()->hasTable('schedule_archives')
+            || ! DB::table('schedule_archives')->where('sar_sem_id', $sourceSemesterId)->exists()) {
             return null;
         }
 
-        return DB::table('semester as sem')
+        $destinations = DB::table('semester as sem')
             ->join('academic_year as ay', 'ay.ay_id', '=', 'sem.sem_ay_id')
             ->where('ay.ay_is_active', true)
             ->orderByDesc('sem.sem_is_active')
@@ -46,10 +48,9 @@ class ScheduleReuseService
                 'ay.ay_academic_year',
                 'ay.ay_year_label',
                 'ay.ay_is_active',
-            ])
-            ->first(fn ($semester) =>
-                self::termNumber((string) $semester->sem_name) === $sourceTerm
-            );
+            ]);
+
+        return $destinations->first(fn ($semester) => $this->semesterIsWritable((string) $semester->sem_id));
     }
 
     public function preview(
@@ -225,8 +226,15 @@ class ScheduleReuseService
         if (!$source || !$destination) {
             return $this->emptyPlan('The selected source or destination semester could not be found.');
         }
-        if ((bool) ($source->ay_is_active ?? false)) {
-            return $this->emptyPlan('Choose an archived academic year as the source.');
+        if ((bool) $source->sem_is_active) {
+            return $this->emptyPlan('Choose a completed semester as the source.');
+        }
+        if (! DB::getSchemaBuilder()->hasTable('schedule_archives')
+            || ! DB::table('schedule_archives')->where('sar_sem_id', $sourceSemesterId)->exists()) {
+            return $this->emptyPlan('The selected semester has not been archived yet.');
+        }
+        if ((string) $source->sem_id === (string) $destinationSemesterId) {
+            return $this->emptyPlan('Choose a different destination semester.');
         }
         if (!$this->semesterIsWritable($destinationSemesterId)) {
             $message = $this->semesterLabel($destination)
@@ -240,25 +248,22 @@ class ScheduleReuseService
 
         $sourceTerm = self::termNumber((string) $source->sem_name);
         $destinationTerm = self::termNumber((string) $destination->sem_name);
-        if (!$sourceTerm || $sourceTerm !== $destinationTerm) {
-            return $this->emptyPlan('Choose a destination semester with the same semester type as the archive.');
+        if (!$sourceTerm || !$destinationTerm) {
+            return $this->emptyPlan('Choose a recognized 1st or 2nd Semester timetable.');
         }
 
         $sourceSection = null;
         if ($scope === 'pbs') {
             $sourceSection = Section::query()
+                ->with('academicYearDetails')
                 ->whereKey($targetId)
                 ->where('sec_dept_id', $departmentId)
-                ->where(function ($query) use ($source) {
-                    $query->where('sec_sem_id', $source->sem_id)
-                        ->orWhere(function ($fallback) use ($source) {
-                            $fallback->whereNull('sec_sem_id')->where('sec_ay_id', $source->sem_ay_id);
-                        });
-                })
+                ->whereHas('schedules', fn ($query) => $query->where('sch_sem_id', $source->sem_id))
                 ->first();
             if (!$sourceSection) {
                 abort(403, 'You can only reuse archived sections assigned to your department.');
             }
+            $this->applySectionYearDetails($sourceSection, (string) $source->sem_ay_id);
         } else {
             $faculty = Faculty::query()
                 ->whereKey($targetId)
@@ -288,9 +293,7 @@ class ScheduleReuseService
             if ($exactMatches->isEmpty()) {
                 $sameName = $sections->first(fn ($section) =>
                     (string) $section->sec_dept_id === (string) $sourceSection->sec_dept_id
-                    &&
-                    mb_strtolower(trim((string) $section->sec_name))
-                    === mb_strtolower(trim((string) $sourceSection->sec_name))
+                    && trim((string) $section->sec_name) === trim((string) $sourceSection->sec_name)
                 );
                 if ($sameName) {
                     return $this->emptyPlan(
@@ -304,9 +307,12 @@ class ScheduleReuseService
             }
         }
 
-        $sourceSections = Section::with('program')
+        $sourceSections = Section::with(['program', 'academicYearDetails'])
             ->whereIn('sec_id', collect($sourceRows)->pluck('section_id')->filter()->unique())
             ->get()->keyBy('sec_id');
+        foreach ($sourceSections as $historicalSection) {
+            $this->applySectionYearDetails($historicalSection, (string) $source->sem_ay_id);
+        }
         $sourceCourses = Course::query()
             ->whereIn('course_id', collect($sourceRows)->pluck('course_id')->filter()->unique())
             ->get()->keyBy('course_id');
@@ -335,8 +341,7 @@ class ScheduleReuseService
 
                 $sameName = $sections->first(fn ($section) =>
                     (string) $section->sec_dept_id === (string) $historicalSection->sec_dept_id
-                    && mb_strtolower(trim((string) $section->sec_name))
-                        === mb_strtolower(trim((string) $historicalSection->sec_name))
+                    && trim((string) $section->sec_name) === trim((string) $historicalSection->sec_name)
                 );
                 if (!$sameName) {
                     $sections->push($this->createDestinationSection($historicalSection, $destination));
@@ -353,6 +358,9 @@ class ScheduleReuseService
         foreach ($sourceRows as $sourceRow) {
             $key = $sourceRow['source_key'];
             $historicalSection = $sourceSections->get($sourceRow['section_id']);
+            if ($historicalSection) {
+                $sourceRow['section_name'] = $historicalSection->sec_name;
+            }
             $course = $sourceCourses->get($sourceRow['course_id']);
             $faculty = $sourceFaculty->get($sourceRow['faculty_id']);
             $ownerDepartment = $historicalSection?->program ?? $course?->program;
@@ -669,12 +677,6 @@ class ScheduleReuseService
     private function destinationSections(object $destination, string $departmentId, string $collegeId): Collection
     {
         return Section::query()
-            ->where(function ($query) use ($destination) {
-                $query->where('sec_sem_id', $destination->sem_id)
-                    ->orWhere(function ($fallback) use ($destination) {
-                        $fallback->whereNull('sec_sem_id')->where('sec_ay_id', $destination->sem_ay_id);
-                    });
-            })
             ->where('sec_dept_id', $departmentId)
             ->whereHas('program', fn ($query) => $query->where('dept_college_id', $collegeId))
             ->where(function ($query) {
@@ -688,29 +690,27 @@ class ScheduleReuseService
     {
         $departmentId = $source->sec_dept_id ?? $course?->course_dept_id;
         $yearLevel = $source->sec_year_level ?? $course?->course_year_level;
+        $sourceName = trim((string) $source->sec_name);
         return $sections->filter(fn ($section) =>
             (!$departmentId || (string) $section->sec_dept_id === (string) $departmentId)
-            && ($yearLevel === null || (string) $section->sec_year_level === (string) $yearLevel)
+            && (($yearLevel === null || (string) $section->sec_year_level === (string) $yearLevel)
+                || trim((string) $section->sec_name) === $sourceName)
         )->values();
     }
 
     private function createDestinationSection(Section $source, object $destination): Section
     {
-        // Never create a duplicate. Section identity within a term is
-        // (dept, name, year level); if one already exists, reuse it.
+        // Section identity is stable across academic years and semesters.
         $existing = Section::query()
             ->where('sec_dept_id', $source->sec_dept_id)
-            ->where('sec_ay_id', $destination->sem_ay_id)
-            ->where('sec_sem_id', $destination->sem_id)
-            ->where('sec_year_level', $source->sec_year_level)
-            ->whereRaw('lower(trim(sec_name)) = ?', [mb_strtolower(trim((string) $source->sec_name))])
+            ->whereRaw('trim(sec_name) = ?', [trim((string) $source->sec_name)])
             ->first();
 
         if ($existing) {
             return $existing;
         }
 
-        return Section::create([
+        $section = Section::create([
             'sec_dept_id' => $source->sec_dept_id,
             'sec_ay_id' => $destination->sem_ay_id,
             'sec_sem_id' => $destination->sem_id,
@@ -721,6 +721,25 @@ class ScheduleReuseService
             'sec_max_capacity' => max(1, (int) ($source->sec_max_capacity ?: 40)),
             'sec_status' => 'active',
         ]);
+
+        if (DB::getSchemaBuilder()->hasTable('section_academic_year')) {
+            DB::table('section_academic_year')->updateOrInsert(
+                ['say_sec_id' => $section->sec_id, 'say_ay_id' => $destination->sem_ay_id],
+                [
+                    'say_id' => (string) \Illuminate\Support\Str::uuid(),
+                    'say_dept_id' => $section->sec_dept_id,
+                    'say_year_level' => $section->sec_year_level,
+                    'say_no_of_student' => 0,
+                    'say_max_capacity' => $section->sec_max_capacity,
+                    'say_status' => $section->sec_status,
+                    'say_is_evening' => $section->sec_is_evening,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]
+            );
+        }
+
+        return $section;
     }
 
     private function simulate(array &$plan): void
@@ -784,8 +803,24 @@ class ScheduleReuseService
     private function sameSectionIdentity(Section $source, Section $target): bool
     {
         return (string) $source->sec_dept_id === (string) $target->sec_dept_id
-            && mb_strtolower(trim((string) $source->sec_name)) === mb_strtolower(trim((string) $target->sec_name))
-            && (string) $source->sec_year_level === (string) $target->sec_year_level;
+            && trim((string) $source->sec_name) === trim((string) $target->sec_name);
+    }
+
+    private function applySectionYearDetails(Section $section, string $academicYearId): void
+    {
+        $detail = $section->detailForAcademicYear($academicYearId);
+        if (! $detail) {
+            return;
+        }
+
+        $section->sec_name = $detail->say_sec_name;
+        $section->sec_dept_id = $detail->say_dept_id;
+        $section->unsetRelation('program');
+        $section->sec_year_level = $detail->say_year_level;
+        $section->sec_no_of_student = $detail->say_no_of_student;
+        $section->sec_max_capacity = $detail->say_max_capacity;
+        $section->sec_status = $detail->say_status;
+        $section->sec_is_evening = $detail->say_is_evening;
     }
 
     private function derivedShift(array $sourceRow, Section $section): string

@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PbsController extends Controller
 {
@@ -159,21 +160,29 @@ class PbsController extends Controller
             ? $request->query('section_year', 'all')
             : 'all';
 
-        // Sections for all departments in college (so department switcher in modal works).
-        // Match the selected semester's academic year, including when viewing an archive.
-        $sections = Section::query()
-            ->whereIn('sec_dept_id', $allDepartments->pluck('dept_id'))
-            ->when($selectedAcademicYearId, function ($query) use ($selectedAcademicYearId, $activeSem) {
-                $query->where(function ($sectionQuery) use ($selectedAcademicYearId, $activeSem) {
-                    $sectionQuery->where('sec_ay_id', $selectedAcademicYearId);
-                    if ($activeSem?->sem_id) {
-                        // Include sections whose semester link is correct even if their year link is stale.
-                        $sectionQuery->orWhere('sec_sem_id', $activeSem->sem_id);
-                    }
-                });
-            })
-            ->orderBy('sec_name')
-            ->get();
+        // Use each section's saved attributes for the selected year. Section
+        // identity itself stays stable while archived schedules keep their year.
+        $sectionQuery = Section::query()->whereIn('sec_dept_id', $allDepartments->pluck('dept_id'));
+        if ($selectedAcademicYearId && Schema::hasTable('section_academic_year')) {
+            $sectionQuery->whereHas('academicYearDetails', fn ($query) => $query->where('say_ay_id', $selectedAcademicYearId))
+                ->with(['academicYearDetails' => fn ($query) => $query->where('say_ay_id', $selectedAcademicYearId)]);
+        } elseif ($selectedAcademicYearId) {
+            $sectionQuery->where('sec_ay_id', $selectedAcademicYearId);
+        }
+        $sections = $sectionQuery->orderBy('sec_name')->get();
+        if ($selectedAcademicYearId && Schema::hasTable('section_academic_year')) {
+            $sections->each(function (Section $section) {
+                $detail = $section->academicYearDetails->first();
+                if ($detail) {
+                    $section->sec_name = $detail->say_sec_name;
+                    $section->sec_year_level = $detail->say_year_level;
+                    $section->sec_no_of_student = $detail->say_no_of_student;
+                    $section->sec_max_capacity = $detail->say_max_capacity;
+                    $section->sec_status = $detail->say_status;
+                    $section->sec_is_evening = $detail->say_is_evening;
+                }
+            });
+        }
 
         $schedules = collect();
         if (!empty($filters['section'])) {
@@ -205,7 +214,7 @@ class PbsController extends Controller
         if (!empty($filters['section'])) {
             $selectedSection = $sections->firstWhere('sec_id', $filters['section']);
         }
-        $reuseSourceSemesterId = $activeSem && !(bool) ($activeSem->ay_is_active ?? true)
+        $reuseSourceSemesterId = $activeSem && ! (bool) ($activeSem->sem_is_active ?? false)
             ? (string) $activeSem->sem_id
             : null;
         $reuseDestinationSemester = app(\App\Services\ScheduleReuseService::class)

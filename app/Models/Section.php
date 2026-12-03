@@ -49,6 +49,20 @@ class Section extends Model
         return $this->belongsTo(Semester::class, 'sec_sem_id', 'sem_id');
     }
 
+    public function academicYearDetails()
+    {
+        return $this->hasMany(SectionAcademicYear::class, 'say_sec_id', 'sec_id');
+    }
+
+    public function detailForAcademicYear(?string $academicYearId): ?SectionAcademicYear
+    {
+        if (! $academicYearId) {
+            return null;
+        }
+
+        return $this->academicYearDetails->firstWhere('say_ay_id', $academicYearId);
+    }
+
     public function studyLoads()
     {
         return $this->hasMany(Study_Load::class, 'sl_sec_id', 'sec_id');

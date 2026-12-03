@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use App\Models\Semester;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 class PbtController extends Controller
 {
@@ -226,11 +227,33 @@ class PbtController extends Controller
         })->values();
 
         $officialSemesterName = DB::table('semester')->where('sem_is_active', true)->value('sem_name');
-        $reuseSourceSemesterId = $activeSem && !(bool) ($activeSem->ay_is_active ?? true)
+        $reuseSourceSemesterId = $activeSem && ! (bool) ($activeSem->sem_is_active ?? false)
             ? (string) $activeSem->sem_id
             : null;
         $reuseDestinationSemester = app(\App\Services\ScheduleReuseService::class)
             ->destinationSemesterForSource($reuseSourceSemesterId);
+
+        $sectionQuery = Section::whereIn('sec_dept_id', $allDepartments->pluck('dept_id'));
+        if ($selectedAcademicYearId && Schema::hasTable('section_academic_year')) {
+            $sectionQuery->whereHas('academicYearDetails', fn ($query) => $query->where('say_ay_id', $selectedAcademicYearId))
+                ->with(['academicYearDetails' => fn ($query) => $query->where('say_ay_id', $selectedAcademicYearId)]);
+        } elseif ($selectedAcademicYearId) {
+            $sectionQuery->where('sec_ay_id', $selectedAcademicYearId);
+        }
+        $sections = $sectionQuery->orderBy('sec_name')->get();
+        if ($selectedAcademicYearId && Schema::hasTable('section_academic_year')) {
+            $sections->each(function (Section $section) {
+                $detail = $section->academicYearDetails->first();
+                if ($detail) {
+                    $section->sec_name = $detail->say_sec_name;
+                    $section->sec_year_level = $detail->say_year_level;
+                    $section->sec_no_of_student = $detail->say_no_of_student;
+                    $section->sec_max_capacity = $detail->say_max_capacity;
+                    $section->sec_status = $detail->say_status;
+                    $section->sec_is_evening = $detail->say_is_evening;
+                }
+            });
+        }
 
         return response()->view('chair.PBT', [
             'schedules'        => $schedules,
@@ -268,20 +291,7 @@ class PbtController extends Controller
 
             'allDepartments'   => $allDepartments,
             'selectedDeptId'   => $request->query('department', $deptId),
-            'sections'         => Section::whereIn('sec_dept_id', $allDepartments->pluck('dept_id'))
-                ->when(
-                    $selectedAcademicYearId,
-                    function ($query, $ayId) use ($activeSem) {
-                        $query->where(function ($sectionQuery) use ($ayId, $activeSem) {
-                            $sectionQuery->where('sec_ay_id', $ayId);
-                            if ($activeSem?->sem_id) {
-                                // Include sections whose semester link is correct even if their year link is stale.
-                                $sectionQuery->orWhere('sec_sem_id', $activeSem->sem_id);
-                            }
-                        });
-                    }
-                )
-                ->orderBy('sec_name')->get(),
+            'sections'         => $sections,
             'categories'       => Course::query()
                 ->whereNotNull('course_category')
                 ->where('course_category', '!=', '')

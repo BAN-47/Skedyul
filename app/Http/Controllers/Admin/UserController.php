@@ -595,7 +595,7 @@ class UserController extends Controller
             ])],
             'usr_is_active' => 'required|boolean',
             'usr_bio' => 'nullable|string|max:1000|not_regex:/[<>]/|regex:/^[\p{L}\s\-\'\.]+$/u',
-            'usr_employee_id' => 'nullable|integer|max:255|not_regex:/[<>]/|regex:/^[\p{L}\p{N}-]+$/u',
+            'usr_employee_id' => 'nullable|string|max:255|not_regex:/[<>]/|regex:/^[\p{L}\p{N}-]+$/u',
             'usr_rank_title' => 'nullable|string|max:255|not_regex:/[<>]/',
             'usr_gender' => 'nullable|string|max:255|not_regex:/[<>]/',
             'usr_civil_status' => 'nullable|string|max:255|not_regex:/[<>]/',

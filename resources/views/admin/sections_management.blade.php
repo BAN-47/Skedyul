@@ -49,6 +49,9 @@
                 <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
                     <button type="button" onclick="openNewSection()" class="btn btn-primary">+ Add Section</button>
                 </div>
+                <div class="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                    Keep one section record across academic years. Skedyul saves its new-year details automatically. Each semester has a separate, empty timetable; use <strong>Reuse Schedule</strong> to copy archived assignments while keeping the old timetable unchanged.
+                </div>
 
                 <form method="GET" action="{{ route($routePrefix) }}" class="card mb-4" style="padding: 16px;">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -211,6 +214,8 @@
                 @csrf
                 <input type="hidden" name="_method" id="section-method" value="POST">
                 <input type="hidden" name="section_id" id="section-id" value="{{ old('section_id') }}">
+                <input type="hidden" name="sec_ay_id" id="section-year" value="{{ old('sec_ay_id', $activeAcademicYear?->ay_id) }}">
+                <input type="hidden" name="sec_sem_id" id="section-semester" value="{{ old('sec_sem_id', $activeSemester?->sem_id) }}">
 
                 <div class="modal-header">
                     <div class="modal-title" id="section-modal-title">Add Section</div>
@@ -236,33 +241,9 @@
                         </select>
                     </div>
                     <div>
-                        <label class="field-label">Academic Year</label>
-                        <select class="field-input" name="sec_ay_id" id="section-year" required>
-                            <option value="">Select an academic year</option>
-                            @foreach ($academicYears as $academicYear)
-                                <option value="{{ $academicYear->ay_id }}"
-                                    @selected(old('sec_ay_id', $activeAcademicYear?->ay_id) === $academicYear->ay_id)>
-                                    {{ $academicYear->ay_academic_year }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="field-label">Semester</label>
-                        <select class="field-input" name="sec_sem_id" id="section-semester" required>
-                            <option value="">Select a semester</option>
-                            @foreach ($semesters as $semester)
-                                <option value="{{ $semester->sem_id }}"
-                                    @selected(old('sec_sem_id', $activeSemester?->sem_id) === $semester->sem_id)>
-                                    {{ $semester->sem_name }} — {{ $semester->academicYear?->ay_academic_year }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
                         <label class="field-label">Section Name</label>
                         <input class="field-input" name="sec_name" id="section-name" maxlength="50"
-                            value="{{ old('sec_name') }}" placeholder="e.g. BSIT-1A" required>
+                            value="{{ old('sec_name') }}" placeholder="e.g. BSIS 1-A" required>
                     </div>
                     <div>
                         <label class="field-label">Year Level</label>
@@ -489,8 +470,8 @@
                 document.getElementById('section-modal-title').textContent = 'Edit Section';
                 document.getElementById('section-submit').textContent = 'Save Changes';
                 document.getElementById('section-program').value = data.program;
-                document.getElementById('section-year').value = data.year;
-                document.getElementById('section-semester').value = data.semester;
+                document.getElementById('section-year').value = @json($activeAcademicYear?->ay_id ?? '');
+                document.getElementById('section-semester').value = @json($activeSemester?->sem_id ?? '');
                 document.getElementById('section-name').value = data.name;
                 document.getElementById('section-level').value = data.level;
                 document.getElementById('section-capacity').value = data.capacity;

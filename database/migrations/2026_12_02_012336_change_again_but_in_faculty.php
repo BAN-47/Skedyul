@@ -1,8 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
@@ -11,9 +10,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('faculty', function (Blueprint $table) {
-            DB::statement('ALTER TABLE faculty MODIFY COLUMN fac_employee_id INT(255) NOT NULL');
-        });
+        DB::statement("ALTER TABLE faculty ALTER COLUMN fac_employee_id TYPE VARCHAR(255) USING fac_employee_id::text");
+        DB::statement('ALTER TABLE faculty ALTER COLUMN fac_employee_id DROP NOT NULL');
     }
 
     /**
@@ -21,8 +19,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('faculty', function (Blueprint $table) {
-            DB::statement('ALTER TABLE faculty MODIFY COLUMN fac_employee_id VARCHAR(255) NOT NULL');
-        });
+        // Keep employee IDs as nullable text so alphanumeric IDs and leading
+        // zeroes remain valid if this migration is rolled back.
     }
 };

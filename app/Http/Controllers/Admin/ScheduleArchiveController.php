@@ -37,10 +37,17 @@ class ScheduleArchiveController extends Controller
             ]);
         }
 
-        // List every archived academic year, including years with no schedule
-        // rows yet, so the archive is a year history rather than a schedule-only list.
+        // Include inactive years and current years with a semester that has
+        // already been snapshotted, so the archive opens as soon as a term ends.
         $academicYears = DB::table('academic_year')
-            ->where('ay_is_active', false)
+            ->where(function ($query) {
+                $query->where('ay_is_active', false)
+                    ->orWhereExists(function ($archiveQuery) {
+                        $archiveQuery->selectRaw('1')
+                            ->from('schedule_archives as sa')
+                            ->whereColumn('sa.sar_ay_id', 'academic_year.ay_id');
+                    });
+            })
             ->select('ay_id')
             ->selectRaw("COALESCE(ay_academic_year, ay_year_label, 'Academic year unavailable') as year_label")
             ->orderByDesc('year_label')
@@ -157,6 +164,13 @@ class ScheduleArchiveController extends Controller
 
     private function snapshotQuery()
     {
+        $sectionName = Schema::hasColumn('schedule_archives', 'sar_sec_name')
+            ? 'COALESCE(sa.sar_sec_name, sec.sec_name)'
+            : 'sec.sec_name';
+        $studentCount = Schema::hasColumn('schedule_archives', 'sar_sec_no_of_student')
+            ? 'COALESCE(sa.sar_sec_no_of_student, sec.sec_no_of_student)'
+            : 'sec.sec_no_of_student';
+
         return DB::table('schedule_archives as sa')
             ->leftJoin('semester as sem', 'sem.sem_id', '=', 'sa.sar_sem_id')
             ->leftJoin('academic_year as ay', 'ay.ay_id', '=', 'sa.sar_ay_id')
@@ -175,8 +189,8 @@ class ScheduleArchiveController extends Controller
                 course.course_code as course_code,
                 course.course_name as course_name,
                 course.course_units as course_units,
-                sec.sec_name as section_name,
-                sec.sec_no_of_student as student_count,
+                {$sectionName} as section_name,
+                {$studentCount} as student_count,
                 room.room_name as room_name,
                 sa.sar_day as day,
                 sa.sar_start_time as start_time,
@@ -190,7 +204,14 @@ class ScheduleArchiveController extends Controller
 
     private function pastScheduleQuery()
     {
-        return DB::table('schedule as sch')
+        $sectionName = Schema::hasTable('section_academic_year')
+            ? 'COALESCE(say.say_sec_name, sec.sec_name)'
+            : 'sec.sec_name';
+        $studentCount = Schema::hasTable('section_academic_year')
+            ? 'COALESCE(say.say_no_of_student, sec.sec_no_of_student)'
+            : 'sec.sec_no_of_student';
+
+        $query = DB::table('schedule as sch')
             ->join('semester as sem', 'sem.sem_id', '=', 'sch.sch_sem_id')
             ->join('academic_year as ay', 'ay.ay_id', '=', 'sem.sem_ay_id')
             ->leftJoin('faculty as fac', 'fac.fac_id', '=', 'sch.sch_fac_id')
@@ -202,8 +223,15 @@ class ScheduleArchiveController extends Controller
                 $query->selectRaw('1')
                     ->from('schedule_archives as sa')
                     ->whereColumn('sa.sar_sch_id', 'sch.sch_id');
-            })
-            ->selectRaw("
+            });
+        if (Schema::hasTable('section_academic_year')) {
+            $query->leftJoin('section_academic_year as say', function ($join) {
+                $join->on('say.say_sec_id', '=', 'sch.sch_sec_id')
+                    ->on('say.say_ay_id', '=', 'ay.ay_id');
+            });
+        }
+
+        return $query->selectRaw("
                 sch.sch_id as record_id,
                 ay.ay_id as ay_id,
                 COALESCE(ay.ay_academic_year, ay.ay_year_label, 'Academic year unavailable') as year_label,
@@ -214,8 +242,8 @@ class ScheduleArchiveController extends Controller
                 course.course_code as course_code,
                 course.course_name as course_name,
                 course.course_units as course_units,
-                sec.sec_name as section_name,
-                sec.sec_no_of_student as student_count,
+                {$sectionName} as section_name,
+                {$studentCount} as student_count,
                 room.room_name as room_name,
                 sch.sch_day as day,
                 sch.sch_start_time as start_time,

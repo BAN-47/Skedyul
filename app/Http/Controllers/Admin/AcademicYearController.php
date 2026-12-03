@@ -102,13 +102,19 @@ class AcademicYearController extends Controller
         $semName = $isNewAcademicYear ? '1st Semester' : $validated['sem_name'];
 
         try {
-            $result = DB::transaction(function () use ($validated, $yearLabel, $semName, $existingYear, $isNewAcademicYear, $isConfiguringUpcomingSecond) {
+            $result = DB::transaction(function () use ($validated, $yearLabel, $semName, $existingYear, $isNewAcademicYear, $isConfiguringUpcomingSecond, $currentSemester) {
                 $previousYear = DB::table('academic_year')->where('ay_is_active', true)->first();
                 if ($isNewAcademicYear) {
                     // Fill any older archive gaps as well as snapshotting the
                     // currently active year. This never deletes live schedule rows.
                     DB::table('academic_year')->pluck('ay_id')
-                        ->each(fn ($yearId) => $this->archiveAcademicYearSchedules((string) $yearId));
+                        ->each(fn ($yearId) => self::archiveAcademicYearSchedules((string) $yearId));
+                } elseif (! $isConfiguringUpcomingSecond && $currentSemester) {
+                    $selectedSemesterId = DB::table('semester')->where('sem_ay_id', $existingYear->ay_id)
+                        ->where('sem_name', $semName)->value('sem_id');
+                    if ($selectedSemesterId && (string) $currentSemester->sem_id !== (string) $selectedSemesterId) {
+                        self::archiveSemesterSchedules((string) $currentSemester->sem_id);
+                    }
                 }
 
                 // 1) Academic year: find or create, set active
@@ -202,6 +208,62 @@ class AcademicYearController extends Controller
                     }
                 }
 
+                $firstSemester = DB::table('semester')->where('sem_ay_id', $ayId)
+                    ->where('sem_name', '1st Semester')->value('sem_id');
+                if (Schema::hasTable('section') && Schema::hasTable('section_academic_year')) {
+                    if ($isNewAcademicYear) {
+                        // Keep the section identity stable. Save a fresh
+                        // academic-year detail row and leave its semester
+                        // timetable empty until schedules are explicitly added
+                        // or copied with Reuse.
+                        foreach (DB::table('section')->get() as $section) {
+                            DB::table('section_academic_year')->updateOrInsert(
+                                ['say_sec_id' => $section->sec_id, 'say_ay_id' => $ayId],
+                                [
+                                    'say_id' => (string) Str::uuid(),
+                                    'say_dept_id' => $section->sec_dept_id,
+                                    'say_sec_name' => $section->sec_name,
+                                    'say_year_level' => $section->sec_year_level,
+                                    'say_no_of_student' => $section->sec_no_of_student,
+                                    'say_max_capacity' => $section->sec_max_capacity,
+                                    'say_status' => $section->sec_status,
+                                    'say_is_evening' => $section->sec_is_evening,
+                                    'created_at' => now(),
+                                    'updated_at' => now(),
+                                ]
+                            );
+                        }
+                    } else {
+                        // Reactivating a saved year restores that year's
+                        // section attributes instead of showing the latest
+                        // year's values against an archived timetable.
+                        foreach (DB::table('section_academic_year')->where('say_ay_id', $ayId)->get() as $detail) {
+                            DB::table('section')->where('sec_id', $detail->say_sec_id)->update([
+                                'sec_dept_id' => $detail->say_dept_id,
+                                'sec_ay_id' => $ayId,
+                                'sec_sem_id' => $firstSemester,
+                                'sec_year_level' => $detail->say_year_level,
+                                'sec_name' => $detail->say_sec_name,
+                                'sec_no_of_student' => $detail->say_no_of_student,
+                                'sec_max_capacity' => $detail->say_max_capacity,
+                                'sec_status' => $detail->say_status,
+                                'sec_is_evening' => $detail->say_is_evening,
+                            ]);
+                        }
+                        if (! $isConfiguringUpcomingSecond) {
+                            $selectedSemesterId = DB::table('semester')
+                                ->where('sem_ay_id', $ayId)
+                                ->where('sem_name', $semName)
+                                ->value('sem_id');
+                            DB::table('section')->where('sec_ay_id', $ayId)->update(['sec_sem_id' => $selectedSemesterId]);
+                        }
+                    }
+
+                    if ($isNewAcademicYear) {
+                        DB::table('section')->update(['sec_ay_id' => $ayId, 'sec_sem_id' => $firstSemester]);
+                    }
+                }
+
                 return [
                     'label' => $yearLabel.' · '.$semName,
                     'configured_upcoming_semester' => $isConfiguringUpcomingSecond,
@@ -226,10 +288,23 @@ class AcademicYearController extends Controller
         ]);
     }
 
-    private function archiveAcademicYearSchedules(string $academicYearId): void
+    private static function archiveSemesterSchedules(string $semesterId): void
     {
+        $academicYearId = DB::table('semester')->where('sem_id', $semesterId)->value('sem_ay_id');
+        if ($academicYearId) {
+            self::archiveAcademicYearSchedules((string) $academicYearId, $semesterId);
+        }
+    }
+
+    private static function archiveAcademicYearSchedules(string $academicYearId, ?string $onlySemesterId = null): void
+    {
+        if (! Schema::hasTable('schedule_archives')) {
+            throw new \RuntimeException('Schedule archive storage is unavailable.');
+        }
+
         $semesterIds = DB::table('semester')
             ->where('sem_ay_id', $academicYearId)
+            ->when($onlySemesterId, fn ($query) => $query->where('sem_id', $onlySemesterId))
             ->whereIn('sem_name', ['1st Semester', '2nd Semester'])
             ->pluck('sem_id');
 
@@ -237,18 +312,30 @@ class AcademicYearController extends Controller
             return;
         }
 
-        $schedules = DB::table('schedule as sch')
+        $scheduleQuery = DB::table('schedule as sch')
+            ->leftJoin('semester as sem', 'sem.sem_id', '=', 'sch.sch_sem_id')
             ->whereIn('sch.sch_sem_id', $semesterIds)
             ->whereNotExists(function ($query) {
                 $query->selectRaw('1')
                     ->from('schedule_archives as sa')
                     ->whereColumn('sa.sar_sch_id', 'sch.sch_id');
-            })
-            ->get();
+            });
+        if (Schema::hasTable('section')) {
+            $scheduleQuery->leftJoin('section as sec', 'sec.sec_id', '=', 'sch.sch_sec_id')
+                ->addSelect('sch.*', 'sec.sec_name as archive_sec_name', 'sec.sec_no_of_student as archive_student_count');
+            if (Schema::hasTable('section_academic_year')) {
+                $scheduleQuery->leftJoin('section_academic_year as say', function ($join) {
+                    $join->on('say.say_sec_id', '=', 'sch.sch_sec_id')
+                        ->on('say.say_ay_id', '=', 'sem.sem_ay_id');
+                })->addSelect('say.say_sec_name', 'say.say_no_of_student');
+            }
+        }
+        $schedules = $scheduleQuery->get();
 
         foreach ($schedules->chunk(500) as $chunk) {
             $now = now();
-            DB::table('schedule_archives')->insert($chunk->map(fn ($schedule) => [
+            DB::table('schedule_archives')->insert($chunk->map(function ($schedule) use ($now, $academicYearId) {
+                $row = [
                 'sar_id' => (string) Str::uuid(),
                 'sar_sch_id' => $schedule->sch_id,
                 'sar_sem_id' => $schedule->sch_sem_id,
@@ -269,7 +356,15 @@ class AcademicYearController extends Controller
                 'sar_archived_at' => $now,
                 'created_at' => $now,
                 'updated_at' => $now,
-            ])->all());
+                ];
+                if (Schema::hasColumn('schedule_archives', 'sar_sec_name')) {
+                    $row['sar_sec_name'] = $schedule->say_sec_name ?? $schedule->archive_sec_name ?? null;
+                }
+                if (Schema::hasColumn('schedule_archives', 'sar_sec_no_of_student')) {
+                    $row['sar_sec_no_of_student'] = $schedule->say_no_of_student ?? $schedule->archive_student_count ?? null;
+                }
+                return $row;
+            })->all());
         }
     }
 
@@ -322,13 +417,37 @@ class AcademicYearController extends Controller
                 $currentYear = DB::table('academic_year')->where('ay_is_active', true)->first();
                 if ($currentYear && (string) $currentYear->ay_id !== (string) $target->sem_ay_id) {
                     // Snapshot any newly added schedules before leaving this year.
-                    $this->archiveAcademicYearSchedules((string) $currentYear->ay_id);
+                    self::archiveAcademicYearSchedules((string) $currentYear->ay_id);
+                } else {
+                    $currentSemester = DB::table('semester')->where('sem_is_active', true)->first();
+                    if ($currentSemester && (string) $currentSemester->sem_id !== (string) $target->sem_id) {
+                        self::archiveSemesterSchedules((string) $currentSemester->sem_id);
+                    }
                 }
 
                 DB::table('academic_year')->update(['ay_is_active' => false]);
                 DB::table('academic_year')->where('ay_id', $target->sem_ay_id)->update(['ay_is_active' => true]);
                 DB::table('semester')->update(['sem_is_active' => false]);
                 DB::table('semester')->where('sem_id', $target->sem_id)->update(['sem_is_active' => true]);
+                if (Schema::hasTable('section') && Schema::hasColumn('section', 'sec_sem_id')) {
+                    if (Schema::hasTable('section_academic_year')) {
+                        foreach (DB::table('section_academic_year')->where('say_ay_id', $target->sem_ay_id)->get() as $detail) {
+                            DB::table('section')->where('sec_id', $detail->say_sec_id)->update([
+                                'sec_dept_id' => $detail->say_dept_id,
+                                'sec_ay_id' => $target->sem_ay_id,
+                                'sec_sem_id' => $target->sem_id,
+                                'sec_name' => $detail->say_sec_name,
+                                'sec_year_level' => $detail->say_year_level,
+                                'sec_no_of_student' => $detail->say_no_of_student,
+                                'sec_max_capacity' => $detail->say_max_capacity,
+                                'sec_status' => $detail->say_status,
+                                'sec_is_evening' => $detail->say_is_evening,
+                            ]);
+                        }
+                    } else {
+                        DB::table('section')->where('sec_ay_id', $target->sem_ay_id)->update(['sec_sem_id' => $target->sem_id]);
+                    }
+                }
                 if (self::hasColumn('semester', 'sem_is_plotting_enabled')) {
                     DB::table('semester')->update(['sem_is_plotting_enabled' => false]);
                 }
@@ -393,8 +512,13 @@ class AcademicYearController extends Controller
                         return 'Set valid 2nd Semester dates in Admin Settings before switching semesters.';
                     }
 
+                    self::archiveSemesterSchedules((string) $active->sem_id);
+
                     DB::table('semester')->update(['sem_is_active' => false]);
                     DB::table('semester')->where('sem_id', $second->sem_id)->update(['sem_is_active' => true]);
+                    if (Schema::hasTable('section')) {
+                        DB::table('section')->where('sec_ay_id', $active->sem_ay_id)->update(['sec_sem_id' => $second->sem_id]);
+                    }
 
                     return 'Automatically switched to 2nd Semester (1st Semester end date has passed).';
                 }
@@ -403,6 +527,7 @@ class AcademicYearController extends Controller
             }
 
             // 2nd semester (or unknown) ended
+            self::archiveSemesterSchedules((string) $active->sem_id);
             DB::table('semester')->update(['sem_is_active' => false]);
 
             // Best-effort admin notification
@@ -482,8 +607,13 @@ class AcademicYearController extends Controller
                         return 'Set valid 2nd Semester dates in Admin Settings before switching semesters.';
                     }
 
+                    self::archiveSemesterSchedules((string) $active->sem_id);
+
                     DB::table('semester')->update(['sem_is_active' => false]);
                     DB::table('semester')->where('sem_id', $second->sem_id)->update(['sem_is_active' => true]);
+                    if (Schema::hasTable('section')) {
+                        DB::table('section')->where('sec_ay_id', $active->sem_ay_id)->update(['sec_sem_id' => $second->sem_id]);
+                    }
 
                     return 'Auto-switched to 2nd Semester.';
                 }
@@ -492,6 +622,7 @@ class AcademicYearController extends Controller
             }
 
             // End the official period without changing its schedule or workload records.
+            self::archiveSemesterSchedules((string) $active->sem_id);
             DB::table('semester')->update(['sem_is_active' => false]);
 
             return '2nd Semester ended. Existing schedules were preserved. Please set the next academic year in Settings.';
