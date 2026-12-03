@@ -127,7 +127,7 @@
             <div class="card-header">
               <div>
                 <h2 class="card-title">Recent Rejection Decisions</h2>
-                <p class="card-sub">The rejected account and faculty profile were deleted. These decision records are retained for the audit trail.</p>
+                <p class="card-sub">Rejected accounts are deactivated, and their decision reasons are retained for the audit trail.</p>
               </div>
             </div>
             <div class="overflow-x-auto">
@@ -177,16 +177,16 @@
       <p id="reject-description" class="text-center text-sm text-slate-600">You are rejecting <strong id="reject-applicant" class="text-slate-800"></strong>.</p>
       <p class="mt-3 text-center text-sm text-slate-600">Please explain why this registration is being rejected:</p>
 
-      <form id="reject-form" method="POST" class="mt-3" onsubmit="return validateRejectDialog()">
+      <form id="reject-form" method="POST" class="mt-3">
         @csrf
         <label for="reject-reason" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600">Rejection note <span class="text-red-600">*</span></label>
         <textarea id="reject-reason" name="decision_note" required minlength="5" maxlength="2000" rows="3" class="reject-note-input w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" placeholder="For example: The uploaded faculty ID is unreadable."></textarea>
 
-        <p class="mt-2 text-center text-xs text-slate-400">The application will be rejected and access blocked. If database links prevent safe deletion, the account will be deactivated and retained; the reason stays in rejection history.</p>
+        <p class="mt-2 text-center text-xs text-slate-400">The application will be rejected, the account deactivated, and your reason saved in the decision history.</p>
 
         <div class="mt-5 flex justify-end gap-2">
           <button type="button" onclick="closeRejectDialog()" class="rounded-lg bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200">Cancel</button>
-          <button id="reject-submit" type="submit" disabled class="rounded-lg bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-300 disabled:cursor-not-allowed">Reject Account</button>
+          <button id="reject-submit" type="submit" class="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700">Reject Account</button>
         </div>
       </form>
     </section>
@@ -259,7 +259,6 @@
       document.getElementById('reject-form').action = action;
       document.getElementById('reject-applicant').textContent = applicantName;
       document.getElementById('reject-reason').value = '';
-      updateRejectButton();
       backdrop.style.display = 'flex';
       document.body.style.overflow = 'hidden';
       document.getElementById('reject-reason').focus();
@@ -271,20 +270,6 @@
       rejectPreviousFocus?.focus();
     }
 
-    function updateRejectButton() {
-      const hasReason = document.getElementById('reject-reason').value.trim().length >= 5;
-      const button = document.getElementById('reject-submit');
-      button.disabled = !hasReason;
-      button.className = button.disabled
-        ? 'rounded-lg bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-300 disabled:cursor-not-allowed'
-        : 'rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700';
-    }
-
-    function validateRejectDialog() {
-      return document.getElementById('reject-reason').value.trim().length >= 5;
-    }
-
-    document.getElementById('reject-reason').addEventListener('input', updateRejectButton);
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && document.getElementById('reject-backdrop').style.display === 'flex') closeRejectDialog();
     });

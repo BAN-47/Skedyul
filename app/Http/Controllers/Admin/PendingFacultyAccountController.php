@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Schema;
 
 class PendingFacultyAccountController extends Controller
 {
@@ -152,134 +153,90 @@ class PendingFacultyAccountController extends Controller
             'decision_note.min' => 'The rejection reason must be at least 5 characters.',
         ]);
 
-        $photoPath = null;
+        foreach (['fvr_decision_note', 'fvr_status', 'fvr_reviewed_by', 'fvr_reviewed_at'] as $column) {
+            if (!Schema::hasColumn('faculty_account_reviews', $column)) {
+                return redirect()
+                    ->route('admin.pending-accounts')
+                    ->with('error', 'Rejection history fields are missing from the database. Run the pending account review migrations, then try again.');
+            }
+        }
 
         try {
-            $result = DB::transaction(function () use ($id, $data, &$photoPath) {
+            $result = DB::transaction(function () use ($id, $data) {
                 $review = FacultyAccountReview::where('fvr_id', $id)
                     ->lockForUpdate()
                     ->first();
 
-                if (! $review) {
-                    return ['ok' => false, 'reason' => 'review_not_found'];
+                if (!$review) {
+                    return ['ok' => false, 'message' => 'This application could not be found. Refresh Pending Accounts.'];
                 }
-
                 if ($review->fvr_status !== 'pending') {
-                    return [
-                        'ok' => false,
-                        'reason' => 'review_not_pending',
-                        'status' => $review->fvr_status,
-                    ];
+                    return ['ok' => false, 'message' => 'This application is no longer pending. Refresh Pending Accounts to see its current status.'];
                 }
 
                 $user = User::where('usr_id', $review->fvr_usr_id)
                     ->lockForUpdate()
                     ->first();
-
-                if (! $user) {
-                    return ['ok' => false, 'reason' => 'linked_user_not_found'];
+                if (!$user) {
+                    return ['ok' => false, 'message' => 'The applicant account could not be found. The rejection was not completed.'];
                 }
-
                 if ($user->usr_role !== 'faculty') {
-                    return ['ok' => false, 'reason' => 'linked_user_not_faculty'];
+                    return ['ok' => false, 'message' => 'The linked account is not a faculty account, so this application was not rejected.'];
                 }
 
                 $faculty = Faculty::where('fac_usr_id', $user->usr_id)->first();
-                $review->fvr_applicant_name = trim(implode(' ', array_filter([
+                $applicantName = trim(implode(' ', array_filter([
                     $faculty?->fac_first_name ?? $user->usr_first_name,
                     $faculty?->fac_middle_name ?? $user->usr_middle_name,
                     $faculty?->fac_last_name ?? $user->usr_last_name,
                     $faculty?->fac_suffix ?? $user->usr_suffix,
                 ]))) ?: ($user->usr_name ?? 'Unknown applicant');
-                $review->fvr_applicant_email = $user->usr_email;
+
                 $review->fvr_decision_note = trim($data['decision_note']);
                 $review->fvr_status = 'rejected';
                 $review->fvr_reviewed_by = auth()->id();
                 $review->fvr_reviewed_at = now();
-                $review->save();
-
-                $photoPath = $review->fvr_id_photo_path;
-                $faculty?->delete();
-                $user->delete();
-
-                return ['ok' => true, 'deleted' => true];
-            });
-        } catch (\Illuminate\Database\QueryException $exception) {
-            Log::warning('Faculty registration hard deletion failed; account deactivated instead.', [
-                'review_id' => $id,
-                'sql_state' => $exception->errorInfo[0] ?? null,
-            ]);
-
-            // Keep the rejection decision and prevent login if another table
-            // still references the applicant and blocks a physical deletion.
-            $result = DB::transaction(function () use ($id, $data, &$photoPath) {
-                $review = FacultyAccountReview::where('fvr_id', $id)
-                    ->lockForUpdate()
-                    ->first();
-
-                if (! $review) {
-                    return ['ok' => false, 'reason' => 'review_not_found'];
+                if (Schema::hasColumn('faculty_account_reviews', 'fvr_applicant_name')) {
+                    $review->fvr_applicant_name = $applicantName;
                 }
-
-                if ($review->fvr_status !== 'pending') {
-                    return [
-                        'ok' => false,
-                        'reason' => 'review_not_pending',
-                        'status' => $review->fvr_status,
-                    ];
-                }
-
-                $user = User::where('usr_id', $review->fvr_usr_id)
-                    ->lockForUpdate()
-                    ->first();
-                $faculty = $user ? Faculty::where('fac_usr_id', $user->usr_id)->first() : null;
-
-                if ($user) {
-                    $review->fvr_applicant_name = trim(implode(' ', array_filter([
-                        $faculty?->fac_first_name ?? $user->usr_first_name,
-                        $faculty?->fac_middle_name ?? $user->usr_middle_name,
-                        $faculty?->fac_last_name ?? $user->usr_last_name,
-                        $faculty?->fac_suffix ?? $user->usr_suffix,
-                    ]))) ?: ($user->usr_name ?? 'Unknown applicant');
+                if (Schema::hasColumn('faculty_account_reviews', 'fvr_applicant_email')) {
                     $review->fvr_applicant_email = $user->usr_email;
-                    $user->usr_is_active = false;
-                    $user->save();
                 }
-
-                $review->fvr_decision_note = trim($data['decision_note']);
-                $review->fvr_status = 'rejected';
-                $review->fvr_reviewed_by = auth()->id();
-                $review->fvr_reviewed_at = now();
                 $review->save();
-                $photoPath = $review->fvr_id_photo_path;
 
-                return ['ok' => true, 'deleted' => false];
+                // Keep the audit row and disable access without depending on cascading deletes.
+                $user->usr_is_active = false;
+                $user->save();
+
+                return [
+                    'ok' => true,
+                    'photo_path' => $review->fvr_id_photo_path,
+                ];
             });
-        }
-
-        if (! $result['ok']) {
-            Log::warning('Faculty account rejection did not proceed.', [
+        } catch (\Throwable $exception) {
+            report($exception);
+            Log::error('Faculty account rejection failed.', [
                 'review_id' => $id,
-                'reason' => $result['reason'],
-                'review_status' => $result['status'] ?? null,
+                'exception' => $exception::class,
+                'sql_state' => $exception instanceof \Illuminate\Database\QueryException
+                    ? ($exception->errorInfo[0] ?? null)
+                    : null,
             ]);
-
-            $message = match ($result['reason']) {
-                'review_not_found' => 'This application could not be found. Refresh Pending Accounts and check whether it has already been handled.',
-                'review_not_pending' => 'This application is no longer pending. Refresh Pending Accounts to see its current status.',
-                'linked_user_not_found' => 'The applicant account linked to this application could not be found. The rejection was not completed; check the application record or contact support.',
-                'linked_user_not_faculty' => 'The linked account is not a faculty account, so this application was not rejected. Check the application record or contact support.',
-                default => 'The application could not be rejected. Refresh Pending Accounts and try again.',
-            };
 
             return redirect()
                 ->route('admin.pending-accounts')
-                ->with('error', $message);
+                ->with('error', 'The rejection could not be saved. Refresh the page and try again; if it continues, check the application log for the database error.');
         }
 
-        if ($photoPath) {
+        if (!$result['ok']) {
+            return redirect()
+                ->route('admin.pending-accounts')
+                ->with('error', $result['message']);
+        }
+
+        if ($result['photo_path']) {
             try {
-                Storage::disk((string) config('filesystems.private_uploads_disk', 'local'))->delete($photoPath);
+                Storage::disk((string) config('filesystems.private_uploads_disk', 'local'))->delete($result['photo_path']);
             } catch (\Throwable $exception) {
                 Log::warning('Rejected faculty ID photo cleanup failed.', [
                     'review_id' => $id,
@@ -290,9 +247,7 @@ class PendingFacultyAccountController extends Controller
 
         return redirect()
             ->route('admin.pending-accounts')
-            ->with('success', $result['deleted']
-                ? 'Registration rejected. The user and faculty records were deleted, and the decision reason was saved in the rejection history.'
-                : 'Registration rejected and the account was deactivated. Related records prevented safe deletion, so the account data was retained. Check Laravel Cloud logs for the database constraint.');
+            ->with('success', 'Registration rejected. The account was deactivated and the reason was saved in the rejection history.');
     }
 
     private function ensureSystemAdmin(): void
