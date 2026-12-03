@@ -114,11 +114,11 @@
                             $canSubmitSelectedPbs =
                                 !empty($selectedSection) &&
                                 !empty($activeSemester) &&
-                                !empty($canSubmitPbs) &&
-                                !in_array($pbsStatus, ['pending', 'approved'], true);
+                                (bool) ($activeSemester->sem_is_active ?? false) &&
+                                !empty($canSubmitPbs);
                             $pbsSubmitLabel = match ($pbsStatus) {
-                                'pending' => 'PBS Submitted to Dean',
-                                'approved' => 'PBS Approved',
+                                'pending' => 'Submit Updated PBS to Dean',
+                                'approved' => 'Submit Revised PBS to Dean',
                                 'returned' => 'Resubmit PBS to Dean',
                                 default => 'Submit PBS to Dean',
                             };
@@ -138,17 +138,17 @@
                                 Reuse Schedule
                             </button>
                         @endif
-                        <form method="POST" action="{{ route('chair.pbs.submit-dean') }}" class="inline-flex">
-                            @csrf
-                            <input type="hidden" name="section" value="{{ $selectedSection?->sec_id }}">
-                            <input type="hidden" name="semester" value="{{ $activeSemester->sem_id ?? '' }}">
-                            <input type="hidden" name="shift" value="{{ $shift }}">
-                            <button type="submit" class="btn btn-secondary"
-                                {{ $canSubmitSelectedPbs ? '' : 'disabled' }}
-                                title="{{ empty($selectedSection) ? 'Select a section first' : 'Submit the selected section PBS to the dean' }}">
-                                {{ $pbsSubmitLabel }}
-                            </button>
-                        </form>
+                        @if ($canSubmitSelectedPbs)
+                            <form method="POST" action="{{ route('chair.pbs.submit-dean') }}" class="inline-flex">
+                                @csrf
+                                <input type="hidden" name="section" value="{{ $selectedSection->sec_id }}">
+                                <input type="hidden" name="semester" value="{{ $activeSemester->sem_id }}">
+                                <input type="hidden" name="shift" value="{{ $shift }}">
+                                <button type="submit" class="btn btn-primary">
+                                    {{ $pbsSubmitLabel }}
+                                </button>
+                            </form>
+                        @endif
                         <button type="button" onclick="downloadPbsExport()" class="btn btn-primary">Preview PBS
                             Export</button>
                     </div>

@@ -33,6 +33,16 @@ class PbsSubmissionController extends Controller
             ->where('sec_dept_id', $chair->dc_dept_id)
             ->firstOrFail();
         $semester = Semester::findOrFail($data['semester']);
+        if (!$semester->sem_is_active) {
+            return redirect()
+                ->route('chair.pbs', [
+                    'department' => $chair->dc_dept_id,
+                    'section' => $section->sec_id,
+                    'semester' => $semester->sem_id,
+                    'shift' => $data['shift'] ?? ($section->sec_is_evening ? 'night' : 'day'),
+                ])
+                ->with('error', 'Only the active semester PBS can be submitted to the dean.');
+        }
         $shift = $data['shift'] ?? ($section->sec_is_evening ? 'night' : 'day');
         $returnToPbs = fn() => redirect()->route('chair.pbs', [
             'department' => $chair->dc_dept_id,
