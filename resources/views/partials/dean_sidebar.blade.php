@@ -35,6 +35,11 @@
             <span class="nav-icon"><i class="ti ti-building-community" aria-hidden="true"></i></span>
             <span class="nav-label">Departments &amp; Faculty Management</span>
         </a>
+        <a href="{{ route('dean.faculty-import') }}"
+            class="nav-item {{ request()->routeIs('dean.faculty-import*') ? 'active' : '' }}">
+            <span class="nav-icon"><i class="ti ti-user-plus" aria-hidden="true"></i></span>
+            <span class="nav-label">Bulk Add User Accounts</span>
+        </a>
         <a href="{{ route('dean.faculty_workload') }}"
             class="nav-item {{ request()->routeIs('dean.faculty_workload') ? 'active' : '' }}">
             <span class="nav-icon"><i class="ti ti-chart-bar" aria-hidden="true"></i></span> Faculty Workload

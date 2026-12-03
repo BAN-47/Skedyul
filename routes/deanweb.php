@@ -12,6 +12,7 @@ use App\Http\Controllers\Dean\ScheduleReportsController;
 use App\Http\Controllers\Dean\DeanSettingsController;
 use App\Http\Controllers\Dean\PbtExportController;
 use App\Http\Controllers\Dean\DeanScheduleViewerController;
+use App\Http\Controllers\Dean\DeanFacultyCsvImportController;
 use App\Http\Controllers\Chair\PbsExportController;
 use App\Http\Controllers\Chair\ExportPreviewController;
 use App\Http\Controllers\Admin\AdminProfileController;
@@ -27,6 +28,14 @@ Route::middleware(['auth', 'role:dean', 'audit.activity'])
     ->prefix('dean')
     ->name('dean.')
     ->group(function () {
+        Route::get('/faculty-import', [DeanFacultyCsvImportController::class, 'index'])->name('faculty-import');
+        Route::get('/faculty-import/template', [DeanFacultyCsvImportController::class, 'template'])->name('faculty-import.template');
+        Route::post('/faculty-import/preview', [DeanFacultyCsvImportController::class, 'preview'])->name('faculty-import.preview');
+        Route::post('/faculty-import/commit', [DeanFacultyCsvImportController::class, 'commit'])->name('faculty-import.commit');
+        Route::get('/faculty-import/credentials', [DeanFacultyCsvImportController::class, 'credentials'])->name('faculty-import.credentials');
+        Route::get('/faculty-import/errors', [DeanFacultyCsvImportController::class, 'errors'])->name('faculty-import.errors');
+        Route::post('/faculty-import/cancel', [DeanFacultyCsvImportController::class, 'cancel'])->name('faculty-import.cancel');
+
         Route::get('/dashboard', [DeanDashboardController::class, 'index'])
             ->name('dashboard');
 
