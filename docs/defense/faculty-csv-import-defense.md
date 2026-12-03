@@ -10,7 +10,7 @@ The Bulk Faculty Import page lets a system administrator upload HR's UTF-8 CSV, 
 
 ## Import workflow
 
-1. HR fills out the [CSV template](../templates/faculty-hr-import-example.csv).
+1. HR fills out the CSV template in `storage/app/templates/faculty-hr-import-example.csv`.
 2. The administrator uploads it from **Bulk Faculty Import**.
 3. Skedyul checks the required headers, department codes, field formats, and duplicate employee IDs or emails.
 4. The preview marks rows as ready or skipped and explains any issue before saving.
@@ -61,4 +61,4 @@ The sender uses Laravel's configured SMTP transport. For Gmail, configure `MAIL_
 - UI: `resources/views/admin/faculty_import.blade.php`
 - Validation and import: `app/Http/Controllers/Admin/FacultyCsvImportController.php`
 - Protected admin routes: `routes/web.php`
-- HR template and field guide: `docs/templates/faculty-hr-import-example.csv` and `docs/templates/faculty-hr-import-example.md`
+- HR template and field guide: `storage/app/templates/faculty-hr-import-example.csv` and `docs/templates/faculty-hr-import-example.md`

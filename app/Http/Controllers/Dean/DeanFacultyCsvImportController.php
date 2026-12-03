@@ -61,7 +61,7 @@ class DeanFacultyCsvImportController extends Controller
 
     public function template()
     {
-        return response()->download(base_path('docs/templates/faculty-hr-import-example.csv'));
+        return response()->download(storage_path('app/templates/faculty-hr-import-example.csv'));
     }
 
     public function preview(Request $request)
