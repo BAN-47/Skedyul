@@ -50,7 +50,7 @@
                         <div class="stat-icon">✅</div>
                         <div class="stat-label">Active Accounts</div>
                         <div class="stat-value">{{ $stats['active'] ?? 0 }}</div>
-                        <div class="stat-sub">{{ $stats['inactive'] ?? 0 }} inactive</div>
+                        <div class="stat-sub">Accounts currently live</div>
                     </div>
 
                     <div class="stat-card">
