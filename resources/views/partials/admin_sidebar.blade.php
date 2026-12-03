@@ -23,6 +23,8 @@
 
                 ['admin.users', route('admin.users'), '♙', 'User Accounts'],
 
+                ['admin.faculty-import', route('admin.faculty-import'), '⇧', 'Bulk Faculty Import'],
+
                 ['admin.pending-accounts', route('admin.pending-accounts'), '◷', 'Pending Account Approval'],
 
                 ['admin.sections', route('admin.sections'), '▤', 'Sections'],

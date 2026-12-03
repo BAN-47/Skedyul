@@ -200,6 +200,7 @@
 .faculty-subject-details:hover { background: #eff6ff; }
 .faculty-subject-meta-label { font-size: 8px; color: #94a3b8; }
 .subject-schedule-line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.subject-schedule-line.hidden { display: none !important; }
 
 .subject-shift-filter {
     display: inline-flex;

@@ -40,8 +40,8 @@
 
     @include('partials.faculty_header', [
         'title' => 'My Subjects',
-        'semesterLabel' => $activeSemester
-            ? trim(($activeSemester->sem_name ?? '') . ' ' . ($activeSemester->academicYear?->ay_academic_year ?? ''))
+        'semesterLabel' => $selectedSemester
+            ? trim(($selectedSemester->sem_name ?? '') . ' ' . ($selectedSemester->academicYear?->ay_academic_year ?? ''))
             : 'No active semester',
         'activeSemester' => $activeSemester,
         'scheduleFeed' => $scheduleForJs,
@@ -51,10 +51,8 @@
     <div id="page-faculty-subjects" class="page active faculty-page-enter">
 
       @php
-        $daySubjectCount = $subjects->filter(fn ($entry) => $entry['schedules']->contains(fn ($schedule) => (int) \Illuminate\Support\Carbon::parse($schedule['start'])->format('H') < 16))->count();
-        $eveningSubjectCount = $subjects->filter(fn ($entry) => $entry['schedules']->contains(fn ($schedule) => (int) \Illuminate\Support\Carbon::parse($schedule['start'])->format('H') >= 16))->count();
-        $semesterText = $activeSemester
-          ? trim(($activeSemester->sem_name ?? '') . ' ' . ($activeSemester->academicYear?->ay_academic_year ?? ''))
+        $semesterText = $selectedSemester
+          ? trim(($selectedSemester->sem_name ?? '') . ' ' . ($selectedSemester->academicYear?->ay_academic_year ?? ''))
           : 'No active semester';
       @endphp
 
@@ -65,7 +63,7 @@
           <p class="mt-1 text-xs text-slate-500">Your assigned courses, scheduled sections, and weekly workload.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-700"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>{{ $semesterText }}{{ $activeSemester?->sem_is_active ? ' · Active' : '' }}</span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-700"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>{{ $semesterText }}{{ $selectedSemester?->sem_is_active ? ' · Active' : '' }}</span>
           <a href="{{ route('faculty.schedule') }}" class="inline-flex min-h-9 items-center gap-2 rounded-lg bg-blue-600 px-3.5 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700"><i class="ti ti-calendar-week" aria-hidden="true"></i>Weekly Timetable</a>
         </div>
       </div>
@@ -73,7 +71,7 @@
       <div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
         <article class="faculty-subject-summary border-t-2 border-blue-600">
           <div class="flex items-start justify-between"><span class="faculty-summary-label">Assigned Subjects</span><span class="faculty-summary-icon bg-blue-50 text-blue-600"><i class="ti ti-book-2" aria-hidden="true"></i></span></div>
-          <div class="mt-3 flex items-baseline gap-2"><strong>{{ $subjects->count() }}</strong><span>Active this semester</span></div>
+          <div class="mt-3 flex items-baseline gap-2"><strong>{{ $subjects->count() }}</strong><span>assigned this semester</span></div>
           <div class="mt-2 text-[10px] text-slate-500">{{ $daySubjectCount }} day · {{ $eveningSubjectCount }} evening</div>
         </article>
         <article class="faculty-subject-summary border-t-2 border-emerald-500">
@@ -112,10 +110,12 @@
             $subj = $entry['subject'];
             $code = $subj->subj_code ?? 'N/A';
             $name = $subj->subj_name ?? 'N/A';
-            $hasDay = $entry['schedules']->contains(fn ($schedule) => (int) \Illuminate\Support\Carbon::parse($schedule['start'])->format('H') < 16);
-            $hasEvening = $entry['schedules']->contains(fn ($schedule) => (int) \Illuminate\Support\Carbon::parse($schedule['start'])->format('H') >= 16);
+            $hasDay = $entry['has_day'];
+            $hasEvening = $entry['has_evening'];
             $courseHours = \App\Services\ScheduleAssignmentService::courseHours($subj);
-            $scheduleText = $entry['schedules']->map(fn ($schedule) => $schedule['day'] . ' ' . \Illuminate\Support\Carbon::parse($schedule['start'])->format('g:i A') . '–' . \Illuminate\Support\Carbon::parse($schedule['end'])->format('g:i A'))->implode(', ');
+            $scheduleText = $entry['schedules']->isNotEmpty()
+              ? $entry['schedules']->map(fn ($schedule) => $schedule['day'] . ' ' . \Illuminate\Support\Carbon::parse($schedule['start'])->format('g:i A') . '–' . \Illuminate\Support\Carbon::parse($schedule['end'])->format('g:i A'))->implode(', ')
+              : 'Schedule not posted yet';
           @endphp
           <article class="faculty-subject-card" data-subject-card data-code="{{ $code }}" data-name="{{ $name }}" data-section="{{ $entry['sections'] }}" data-room="{{ $entry['room'] }}" data-day="{{ $hasDay ? '1' : '0' }}" data-evening="{{ $hasEvening ? '1' : '0' }}" data-units="{{ $subj->subj_units ?? '' }}" data-lec="{{ $subj->subj_lec_hours ?? 0 }}" data-lab="{{ $subj->subj_lab_hours ?? 0 }}" data-schedule="{{ $scheduleText }}" data-color="#2563eb">
             <div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-5">
@@ -135,10 +135,12 @@
             </div>
             <div class="grid grid-cols-1 gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-3 sm:grid-cols-3 sm:px-5">
               <div><div class="faculty-subject-meta-label">Schedule &amp; Shift</div><div class="mt-1 space-y-1 text-[11px] font-semibold text-slate-700">
-                @foreach ($entry['schedules'] as $sched)
+                @forelse ($entry['schedules'] as $sched)
                   @php $scheduleShift = (int) \Illuminate\Support\Carbon::parse($sched['start'])->format('H') >= 16 ? 'evening' : 'day'; @endphp
                   <div class="subject-schedule-line" data-subject-schedule data-schedule-shift="{{ $scheduleShift }}" data-day="{{ $sched['day'] }}" data-start="{{ \Illuminate\Support\Carbon::parse($sched['start'])->format('H:i:s') }}" data-end="{{ \Illuminate\Support\Carbon::parse($sched['end'])->format('H:i:s') }}">{{ $sched['day'] }} · {{ \Illuminate\Support\Carbon::parse($sched['start'])->format('g:i A') }}–{{ \Illuminate\Support\Carbon::parse($sched['end'])->format('g:i A') }} <span class="faculty-shift-badge {{ $scheduleShift }}">{{ ucfirst($scheduleShift) }}</span><span class="sched-status-inline"></span></div>
-                @endforeach
+                @empty
+                  <div class="text-xs font-medium text-slate-400">Schedule not posted yet</div>
+                @endforelse
               </div></div>
               <div><div class="faculty-subject-meta-label">Sections &amp; Students</div><div class="mt-1 text-xs font-bold text-slate-800">{{ $entry['sections'] ?: 'No section listed' }}</div><div class="mt-0.5 text-[10px] text-slate-500">{{ $entry['students'] }} enrolled</div></div>
               <div><div class="faculty-subject-meta-label">Assigned Room</div><div class="mt-1 text-xs font-bold text-slate-800">{{ $entry['room'] }}</div><div class="mt-0.5 text-[10px] text-slate-500">{{ number_format((float) $courseHours, 1) }} workload hours</div></div>

@@ -160,34 +160,41 @@
         <!-- MY SUBJECTS -->
         <div class="min-w-0">
           <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div class="text-base font-bold text-gray-900 mb-4">My Subjects</div>
-            @forelse ($mySubjects as $i => $subj)
-              @php
-                $colors = ['#2563eb', '#d97706', '#16a34a', '#7c3aed', '#0d9488'];
-                $wc = $colors[$i % count($colors)];
-              @endphp
-              <div class="mb-3 last:mb-0">
-                <div class="flex items-center justify-between mb-1">
-                  <div class="text-xs font-semibold text-gray-700">{{ $subj->subj_code }} — {{ $subj->subj_name }}</div>
-                  <div class="text-xs font-bold" style="color:{{ $wc }};">{{ $subj->subj_units ?? '' }}u</div>
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="text-base font-bold text-gray-900">My Subjects &amp; Teaching Load</div>
+              @if ($semesterPanels->isNotEmpty())
+                <div class="inline-flex rounded-lg bg-slate-100 p-1" role="group" aria-label="Select semester">
+                  @foreach ($semesterPanels as $panel)
+                    <button type="button" data-semester-tab="{{ $panel['name'] }}" aria-pressed="{{ $panel['name'] === $selectedSemesterName ? 'true' : 'false' }}" class="rounded-md px-3 py-1.5 text-xs font-semibold transition {{ $panel['name'] === $selectedSemesterName ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800' }}">{{ $panel['name'] }}</button>
+                  @endforeach
                 </div>
-                <div class="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                  <div class="h-full rounded-full" style="width:100%;background:{{ $wc }};"></div>
+              @endif
+            </div>
+            @forelse ($semesterPanels as $panel)
+              <div data-semester-panel="{{ $panel['name'] }}" @class(['hidden' => $panel['name'] !== $selectedSemesterName])>
+                @forelse ($panel['subjects'] as $i => $subj)
+                  @php
+                    $colors = ['#2563eb', '#d97706', '#16a34a', '#7c3aed', '#0d9488'];
+                    $wc = $colors[$i % count($colors)];
+                  @endphp
+                  <div class="mb-3 last:mb-0">
+                    <div class="mb-1 flex items-center justify-between">
+                      <div class="text-xs font-semibold text-gray-700">{{ $subj->subj_code }} - {{ $subj->subj_name }}</div>
+                      <div class="text-xs font-bold" style="color:{{ $wc }};">{{ $subj->subj_units ?? '' }}u</div>
+                    </div>
+                    <div class="h-1.5 overflow-hidden rounded-full bg-gray-100"><div class="h-full w-full rounded-full" style="background:{{ $wc }};"></div></div>
+                  </div>
+                @empty
+                  <div class="py-3 text-center text-sm text-gray-400">No subjects assigned for {{ $panel['name'] }}.</div>
+                @endforelse
+                <div class="mt-3 flex justify-between border-t border-gray-200 pt-3 text-xs">
+                  <div><div class="text-gray-400">Total Load</div><div class="text-lg font-extrabold text-gray-900">{{ $panel['totalHours'] }}h</div></div>
+                  <div class="text-right"><div class="text-gray-400">Max Load</div><div class="text-lg font-extrabold text-green-600">{{ $panel['maxHours'] }}h</div></div>
                 </div>
               </div>
             @empty
-              <div class="text-sm text-gray-400 text-center py-3">No subjects assigned.</div>
+              <div class="py-3 text-center text-sm text-gray-400">No semester subject data available.</div>
             @endforelse
-            <div class="mt-3 pt-3 border-t border-gray-200 flex justify-between text-xs">
-              <div>
-                <div class="text-gray-400">Total Load</div>
-                <div class="font-extrabold text-lg text-gray-900">{{ $totalHours }}h</div>
-              </div>
-              <div class="text-right">
-                <div class="text-gray-400">Max Load</div>
-                <div class="font-extrabold text-lg text-green-600">{{ $maxHours }}h</div>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -652,6 +659,21 @@ function updateScheduleStatuses() {
 
 // ── INIT ──────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
+  const semesterTabs = document.querySelectorAll('[data-semester-tab]');
+  const semesterPanels = document.querySelectorAll('[data-semester-panel]');
+  semesterTabs.forEach(tab => tab.addEventListener('click', () => {
+    const selectedSemester = tab.dataset.semesterTab;
+    semesterTabs.forEach(button => {
+      const isSelected = button.dataset.semesterTab === selectedSemester;
+      button.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      button.classList.toggle('bg-white', isSelected);
+      button.classList.toggle('text-blue-700', isSelected);
+      button.classList.toggle('shadow-sm', isSelected);
+      button.classList.toggle('text-slate-500', !isSelected);
+      button.classList.toggle('hover:text-slate-800', !isSelected);
+    });
+    semesterPanels.forEach(panel => panel.classList.toggle('hidden', panel.dataset.semesterPanel !== selectedSemester));
+  }));
   updateScheduleStatuses();
   setInterval(updateScheduleStatuses, 1000);
 });
