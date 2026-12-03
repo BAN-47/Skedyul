@@ -278,6 +278,31 @@
       const confirmation = document.getElementById('confirm-password');
       const feedback = document.getElementById('password-match');
       const form = document.getElementById('register-form');
+      const forbiddenCodeSymbols = [
+        '<', '>', '[', ']', '{', '}', '(', ')', '/', '\\', ';', ':',
+        '"', "'", '`', '~', '|'
+      ];
+
+      function rejectRegistrationCodeSymbols() {
+        if (!form) return true;
+
+        const fields = form.querySelectorAll(
+          'input:not([type="file"]):not([type="hidden"]), textarea'
+        );
+
+        for (const field of fields) {
+          field.setCustomValidity('');
+          if (field.value && forbiddenCodeSymbols.some((symbol) => field.value.includes(symbol))) {
+            field.setCustomValidity(
+              'Special characters unrelated to input registration (e.g. < >, { }) are not included'
+            );
+            field.reportValidity();
+            return false;
+          }
+        }
+
+        return true;
+      }
 
       function passwordsMatch() {
         if (!password || !confirmation || !feedback) return true;
@@ -295,7 +320,16 @@
 
       password?.addEventListener('input', passwordsMatch);
       confirmation?.addEventListener('input', passwordsMatch);
+      form?.addEventListener('input', (event) => {
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+          event.target.setCustomValidity('');
+        }
+      });
       form?.addEventListener('submit', (event) => {
+        if (!rejectRegistrationCodeSymbols()) {
+          event.preventDefault();
+          return;
+        }
         if (!passwordsMatch()) {
           event.preventDefault();
           confirmation?.reportValidity();

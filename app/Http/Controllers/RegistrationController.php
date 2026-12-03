@@ -41,31 +41,40 @@ class RegistrationController extends Controller
             throw ValidationException::withMessages(['g-recaptcha-response' => 'Please complete the reCAPTCHA verification and try again.']);
         }
 
+        $forbiddenCodeSymbolsRule = 'not_regex:/[<>\x5B\x5D\x7B\x7D\x28\x29\x2F\x5C\x3B\x3A\x22\x27\x60\x7C]/u';
+
         $data = $request->validate([
-            'usr_first_name' => ['required', 'string', 'max:150', 'regex:/^[\p{L}\s\-\'\.]+$/u'],
-            'usr_middle_name' => ['nullable', 'string', 'max:150', 'regex:/^[\p{L}\s\-\'\.]+$/u'],
-            'usr_last_name' => ['required', 'string', 'max:150', 'regex:/^[\p{L}\s\-\'\.]+$/u'],
-            'usr_suffix' => ['nullable', 'string', 'max:20', 'regex:/^[\p{L}\s\-\'\.]+$/u'],
-            'usr_employee_id' => ['required', 'integer', 'regex:/^[\p{L}\p{N}-]+$/u'],
-            'usr_email' => ['required', 'email', 'max:255'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'usr_gender' => ['required', Rule::in(['Male', 'Female', 'Other'])],
-            'usr_civil_status' => ['nullable', Rule::in(['Single', 'Married', 'Widowed', 'Separated'])],
-            'usr_dob' => ['required', 'date', 'after_or_equal:1950-01-01', 'before_or_equal:' . now()->subDay()->toDateString()],
-            'usr_nationality' => ['required', 'string', 'max:255', 'regex:/^[\p{L}\s\-\'\.]+$/u'],
-            'role_phone_number' => ['required', 'string', 'max:20', 'regex:/^\+[1-9]\d{1,3}\d{7,10}$/'],
-            'role_address' => ['nullable', 'string', 'max:255', 'regex:/^[\p{L}\p{N}\s#.,\'\/-]+$/u'],
-            'college_id' => ['required', 'uuid', 'exists:college,college_id'],
-            'dept_id' => ['required', 'uuid', 'exists:department,dept_id'],
-            'usr_rank_title' => ['required', 'string', 'max:255', 'regex:/^[\p{L}\s\-\'\.]+$/u'],
-            'employment_type' => ['required', Rule::in(['full_time', 'part_time'])],
+            'usr_first_name' => ['required', 'string', 'max:150', $forbiddenCodeSymbolsRule, 'regex:/^[\p{L}\s\-\'\.]+$/u'],
+            'usr_middle_name' => ['nullable', 'string', 'max:150', $forbiddenCodeSymbolsRule, 'regex:/^[\p{L}\s\-\'\.]+$/u'],
+            'usr_last_name' => ['required', 'string', 'max:150', $forbiddenCodeSymbolsRule, 'regex:/^[\p{L}\s\-\'\.]+$/u'],
+            'usr_suffix' => ['nullable', 'string', 'max:20', $forbiddenCodeSymbolsRule, 'regex:/^[\p{L}\s\-\'\.]+$/u'],
+            'usr_employee_id' => ['required', 'string', 'max:255', $forbiddenCodeSymbolsRule, 'regex:/^[\p{L}\p{N}-]+$/u'],
+            'usr_email' => ['required', 'email', 'max:255', $forbiddenCodeSymbolsRule, 'regex:/^[\p{L}\p{N}._@+-]+$/u'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', $forbiddenCodeSymbolsRule, 'regex:/^[\p{L}\p{N}!@#$%^&*._+\-=]+$/u'],
+            'password_confirmation' => ['required', 'string', $forbiddenCodeSymbolsRule, 'regex:/^[\p{L}\p{N}!@#$%^&*._+\-=]+$/u'],
+            'usr_gender' => ['required', $forbiddenCodeSymbolsRule, Rule::in(['Male', 'Female', 'Other'])],
+            'usr_civil_status' => ['nullable', $forbiddenCodeSymbolsRule, Rule::in(['Single', 'Married', 'Widowed', 'Separated'])],
+            'usr_dob' => ['required', 'date', $forbiddenCodeSymbolsRule, 'after_or_equal:1950-01-01', 'before_or_equal:' . now()->subDay()->toDateString()],
+            'usr_nationality' => ['required', 'string', 'max:255', $forbiddenCodeSymbolsRule, 'regex:/^[\p{L}\s\-\'\.]+$/u'],
+            'role_phone_number' => ['required', 'string', 'max:20', $forbiddenCodeSymbolsRule, 'regex:/^\+[1-9]\d{1,3}\d{7,10}$/'],
+            'role_address' => ['nullable', 'string', 'max:255', $forbiddenCodeSymbolsRule, 'regex:/^[\p{L}\p{N}\s#.,\'\/-]+$/u'],
+            'college_id' => ['required', 'uuid', $forbiddenCodeSymbolsRule, 'exists:college,college_id'],
+            'dept_id' => ['required', 'uuid', $forbiddenCodeSymbolsRule, 'exists:department,dept_id'],
+            'usr_rank_title' => ['required', 'string', 'max:255', $forbiddenCodeSymbolsRule, 'regex:/^[\p{L}\s\-\'\.]+$/u'],
+            'employment_type' => ['required', $forbiddenCodeSymbolsRule, Rule::in(['full_time', 'part_time'])],
             'special_position' => [
                 'nullable',
+                $forbiddenCodeSymbolsRule,
                 Rule::in(Designation::pluck('name')->toArray()),
             ],
             'faculty_id_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
             'password.confirmed' => 'The password confirmation does not match.',
+            'password_confirmation.regex' => 'Unnecessary symbols are not allowed. Only letters, numbers, and required symbols may be used.',
+            'password.regex' => 'Unnecessary symbols are not allowed. Only letters, numbers, and required symbols may be used.',
+            'usr_email.regex' => 'Unnecessary symbols are not allowed. Email addresses may contain letters, numbers, dots, @, underscores, plus signs, and hyphens.',
+            'regex' => 'Unnecessary symbols are not allowed. Only letters, numbers, and symbols required for this input may be used.',
+            'not_regex' => 'Unnecessary symbols are not allowed. Only letters, numbers, and symbols required for this input may be used.',
         ]);
 
         // Store people names in readable title case even when a user types in

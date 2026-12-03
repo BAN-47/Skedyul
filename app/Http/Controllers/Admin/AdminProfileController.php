@@ -8,16 +8,17 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use App\Models\SystemSetting;
+use App\Rules\NoCodeSymbols;
 
 class AdminProfileController extends Controller
 {
     public function updatePersonalInfo(Request $request)
     {
         $validated = $request->validate([
-            'usr_first_name' => 'required|string|max:100',
-            'usr_last_name' => 'required|string|max:100',
-            'usr_middle_name' => 'nullable|string|max:100',
-            'usr_suffix' => 'nullable|string|max:10',
+            'usr_first_name' => ['required', 'string', 'max:100', new NoCodeSymbols()],
+            'usr_last_name' => ['required', 'string', 'max:100', new NoCodeSymbols()],
+            'usr_middle_name' => ['nullable', 'string', 'max:100', new NoCodeSymbols()],
+            'usr_suffix' => ['nullable', 'string', 'max:10', new NoCodeSymbols()],
         ]);
 
         $user = Auth::user();
@@ -48,8 +49,8 @@ class AdminProfileController extends Controller
     public function updatePassword(Request $request)
     {
         $request->validate([
-            'current_password' => 'required|string',
-            'new_password' => 'required|string|min:8|confirmed',
+            'current_password' => ['required', 'string', new NoCodeSymbols()],
+            'new_password' => ['required', 'string', 'min:8', 'confirmed', new NoCodeSymbols()],
         ]);
 
         $user = Auth::user();

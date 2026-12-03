@@ -7,6 +7,7 @@ use App\Services\ProfileImageStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use App\Rules\NoCodeSymbols;
 
 class FacultyEducationController extends Controller
 {
@@ -32,24 +33,27 @@ class FacultyEducationController extends Controller
         };
 
         $data = $request->validate([
-            'fac_bachelors_degree' => ['required', 'string', 'max:255', $requireFullDegreeName],
-            'fac_bachelors_abbr' => ['required', 'string', 'max:40'],
+            'fac_bachelors_degree' => ['required', 'string', 'max:255', new NoCodeSymbols(), $requireFullDegreeName],
+            'fac_bachelors_abbr' => ['required', 'string', 'max:40', new NoCodeSymbols()],
             'fac_masters_degree' => [
                 $isFullTime ? 'required' : 'nullable',
                 'string',
                 'max:255',
+                new NoCodeSymbols(),
                 $requireFullDegreeName,
             ],
             'fac_masters_abbr' => [
                 $isFullTime || $request->filled('fac_masters_degree') ? 'required' : 'nullable',
                 'string',
                 'max:40',
+                new NoCodeSymbols(),
             ],
-            'fac_doctorate_degree' => ['nullable', 'string', 'max:255', $requireFullDegreeName],
+            'fac_doctorate_degree' => ['nullable', 'string', 'max:255', new NoCodeSymbols(), $requireFullDegreeName],
             'fac_doctorate_abbr' => [
                 $request->filled('fac_doctorate_degree') ? 'required' : 'nullable',
                 'string',
                 'max:60',
+                new NoCodeSymbols(),
             ],
             'profile_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);

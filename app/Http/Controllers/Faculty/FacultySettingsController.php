@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
+use App\Rules\NoCodeSymbols;
 
 class FacultySettingsController extends Controller
 {
@@ -85,26 +86,27 @@ class FacultySettingsController extends Controller
         $faculty = Faculty::where('fac_usr_id', $user->usr_id)->firstOrFail();
 
         $data = $request->validate([
-            'fac_first_name'     => ['required', 'string', 'max:255'],
-            'fac_last_name'      => ['required', 'string', 'max:255'],
-            'fac_middle_name'    => ['nullable', 'string', 'max:255'],
-            'fac_suffix'         => ['nullable', 'string', 'max:50'],
+            'fac_first_name'     => ['required', 'string', 'max:255', new NoCodeSymbols()],
+            'fac_last_name'      => ['required', 'string', 'max:255', new NoCodeSymbols()],
+            'fac_middle_name'    => ['nullable', 'string', 'max:255', new NoCodeSymbols()],
+            'fac_suffix'         => ['nullable', 'string', 'max:50', new NoCodeSymbols()],
             'fac_employee_id'    => [
                 'nullable',
                 'string',
                 'max:50',
+                new NoCodeSymbols(),
                 Rule::unique('faculty', 'fac_employee_id')->ignore($faculty->fac_id, 'fac_id')
             ],
             'fac_gender'         => ['nullable', 'in:Male,Female,Prefer not to say'],
             'fac_civil_status'   => ['nullable', 'in:Single,Married,Widowed'],
             'fac_dob'            => ['nullable', 'date'],
-            'fac_nationality'    => ['nullable', 'string', 'max:100'],
-            'fac_bachelors_degree' => ['nullable', 'string', 'max:255'],
-            'fac_masters_degree'   => ['nullable', 'string', 'max:255'],
-            'fac_doctorate_degree' => ['nullable', 'string', 'max:255'],
-            'fac_bachelors_abbr' => [$request->filled('fac_bachelors_degree') ? 'required' : 'nullable', 'string', 'max:40'],
-            'fac_masters_abbr' => [$request->filled('fac_masters_degree') ? 'required' : 'nullable', 'string', 'max:40'],
-            'fac_doctorate_abbr' => [$request->filled('fac_doctorate_degree') ? 'required' : 'nullable', 'string', 'max:60'],
+            'fac_nationality'    => ['nullable', 'string', 'max:100', new NoCodeSymbols()],
+            'fac_bachelors_degree' => ['nullable', 'string', 'max:255', new NoCodeSymbols()],
+            'fac_masters_degree'   => ['nullable', 'string', 'max:255', new NoCodeSymbols()],
+            'fac_doctorate_degree' => ['nullable', 'string', 'max:255', new NoCodeSymbols()],
+            'fac_bachelors_abbr' => [$request->filled('fac_bachelors_degree') ? 'required' : 'nullable', 'string', 'max:40', new NoCodeSymbols()],
+            'fac_masters_abbr' => [$request->filled('fac_masters_degree') ? 'required' : 'nullable', 'string', 'max:40', new NoCodeSymbols()],
+            'fac_doctorate_abbr' => [$request->filled('fac_doctorate_degree') ? 'required' : 'nullable', 'string', 'max:60', new NoCodeSymbols()],
         ]);
 
         DB::transaction(function () use ($user, $faculty, $data) {
@@ -142,11 +144,12 @@ class FacultySettingsController extends Controller
                 'required',
                 'email',
                 'max:255',
+                new NoCodeSymbols(),
                 Rule::unique('USER', 'usr_email')->ignore($user->usr_id, 'usr_id')
             ],
-            'fac_phone_number' => ['nullable', 'string', 'max:50'],
-            'fac_address'      => ['nullable', 'string', 'max:255'],
-            'fac_bio'          => ['nullable', 'string', 'max:2000'],
+            'fac_phone_number' => ['nullable', 'string', 'max:50', new NoCodeSymbols()],
+            'fac_address'      => ['nullable', 'string', 'max:255', new NoCodeSymbols()],
+            'fac_bio'          => ['nullable', 'string', 'max:2000', new NoCodeSymbols()],
         ]);
 
         DB::transaction(function () use ($user, $faculty, $data) {
@@ -164,8 +167,8 @@ class FacultySettingsController extends Controller
     public function updatePassword(Request $request)
     {
         $request->validate([
-            'current_password' => 'required|string',
-            'new_password' => 'required|string|min:8|confirmed',
+            'current_password' => ['required', 'string', new NoCodeSymbols()],
+            'new_password' => ['required', 'string', 'min:8', 'confirmed', new NoCodeSymbols()],
         ]);
 
         $user = Auth::user();
