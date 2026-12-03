@@ -86,7 +86,7 @@
                         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                             @if (!$selectedProgramId || !$selectedYearLevel || !$selectedSemester)
                                 <div class="p-10 text-center text-sm text-slate-500">Select a program, year level, and semester to view course offerings.</div>
-                            @elseif ($courses->isEmpty())
+                            @elseif ($courses->isEmpty() && $referencedCourses->isEmpty())
                                 <div class="p-10 text-center text-sm text-slate-500">No active courses match the selected program and term.</div>
                             @else
                                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
@@ -111,7 +111,9 @@
                                             </tr>
                                         </thead>
                                         <tbody class="divide-y divide-slate-100 text-slate-700">
-                                            <tr><td colspan="8" class="px-5 py-3 font-bold text-slate-800 bg-slate-50">Department Courses</td></tr>
+                                            @if ($courses->isNotEmpty())
+                                                <tr><td colspan="8" class="px-5 py-3 font-bold text-slate-800 bg-slate-50">Department Courses</td></tr>
+                                            @endif
                                             @foreach ($courses as $course)
                                                 @php
                                                     $lectureUnits = (float) ($course->course_lecture_hours ?? 0);
@@ -140,7 +142,9 @@
                                                     </td>
                                                 </tr>
                                             @endforeach
-                                            <tr><td colspan="8" class="px-5 py-3 font-bold text-slate-800 bg-slate-50">Referenced Courses</td></tr>
+                                            @if ($referencedCourses->isNotEmpty())
+                                                <tr><td colspan="8" class="px-5 py-3 font-bold text-slate-800 bg-slate-50">Referenced Courses</td></tr>
+                                            @endif
                                             @foreach ($referencedCourses as $course)
                                                 @php
                                                     $lectureUnits = (float) ($course->course_lecture_hours ?? 0);

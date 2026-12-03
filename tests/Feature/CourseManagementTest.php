@@ -78,6 +78,14 @@ class CourseManagementTest extends TestCase
             $table->timestamp('course_created_at')->nullable();
             $table->timestamp('course_updated_at')->nullable();
         });
+        Schema::create('course_references', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->uuid('course_id');
+            $table->uuid('dept_id');
+            $table->unsignedSmallInteger('semester');
+            $table->unsignedSmallInteger('year_level');
+            $table->timestamps();
+        });
         Schema::create('study_load', function (Blueprint $table) {
             $table->uuid('sl_id')->primary();
             $table->uuid('sl_course_id');
@@ -221,6 +229,36 @@ class CourseManagementTest extends TestCase
             ]))
             ->assertOk()
             ->assertSeeInOrder(['Total</td>', '>13</td>', '>8</td>', '>5</td>', '>13</td>']);
+    }
+
+    public function test_dean_course_page_shows_referenced_courses_when_there_are_no_owned_courses(): void
+    {
+        $courseId = $this->createCourse($this->collegeId, $this->secondProgramId);
+        DB::table('course')->where('course_id', $courseId)->update([
+            'course_code' => 'FETCHED-101',
+            'course_name' => 'Fetched course',
+        ]);
+        DB::table('course_references')->insert([
+            'id' => (string) Str::uuid(),
+            'course_id' => $courseId,
+            'dept_id' => $this->firstProgramId,
+            'year_level' => 1,
+            'semester' => 2,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs(User::findOrFail($this->deanUserId))
+            ->get(route('dean.courses', [
+                'program_id' => $this->firstProgramId,
+                'year_level' => 1,
+                'semester' => 2,
+            ]))
+            ->assertOk()
+            ->assertSee('FETCHED-101')
+            ->assertSee('Fetched course')
+            ->assertSee('Referenced Courses')
+            ->assertDontSee('No active courses match the selected program and term.');
     }
 
     public function test_chair_course_page_renders_edit_and_delete_actions(): void
