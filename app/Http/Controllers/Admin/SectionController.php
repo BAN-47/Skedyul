@@ -11,6 +11,9 @@ use App\Models\Section_Subject;
 use App\Models\Semester;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class SectionController extends Controller
@@ -120,30 +123,37 @@ class SectionController extends Controller
             ->whereRaw('trim(sec_name) = ?', [trim((string) $request->input('sec_name'))])
             ->first();
         $validated = $this->validateSection($request, $collegeId, $section);
-
-        if ($section) {
-            $section->update([
-                'sec_dept_id' => $validated['sec_dept_id'],
-                'sec_ay_id' => $validated['sec_ay_id'],
-                'sec_sem_id' => $validated['sec_sem_id'],
-                'sec_name' => $validated['sec_name'],
-                'sec_year_level' => $validated['sec_year_level'],
-                'sec_max_capacity' => $validated['sec_max_capacity'],
-                'sec_status' => $validated['sec_status'] ?? 'active',
-                'sec_is_evening' => $request->boolean('sec_is_evening'),
-            ]);
-            $message = 'Existing section found. Its academic-year details were updated without creating a duplicate section.';
-        } else {
-            $section = Section::create([
-                ...$validated,
-                'sec_no_of_student' => 0,
-                'sec_is_evening' => $request->boolean('sec_is_evening'),
-                'sec_status' => $validated['sec_status'] ?? 'active',
-            ]);
-            $message = 'Section created successfully.';
+        if (! Schema::hasTable('section_academic_year')) {
+            return back()->with('error', 'Section academic-year storage is unavailable. Run database migrations before saving sections.');
         }
 
-        $this->saveAcademicYearDetails($section, $validated, $request->boolean('sec_is_evening'));
+        $message = DB::transaction(function () use ($section, $validated, $request): string {
+            if ($section) {
+                $section->update([
+                    'sec_dept_id' => $validated['sec_dept_id'],
+                    'sec_ay_id' => $validated['sec_ay_id'],
+                    'sec_sem_id' => $validated['sec_sem_id'],
+                    'sec_name' => $validated['sec_name'],
+                    'sec_year_level' => $validated['sec_year_level'],
+                    'sec_max_capacity' => $validated['sec_max_capacity'],
+                    'sec_status' => $validated['sec_status'] ?? 'active',
+                    'sec_is_evening' => $request->boolean('sec_is_evening'),
+                ]);
+                $message = 'Existing section found. Its academic-year details were updated without creating a duplicate section.';
+            } else {
+                $section = Section::create([
+                    ...$validated,
+                    'sec_no_of_student' => 0,
+                    'sec_is_evening' => $request->boolean('sec_is_evening'),
+                    'sec_status' => $validated['sec_status'] ?? 'active',
+                ]);
+                $message = 'Section created successfully.';
+            }
+
+            $this->saveAcademicYearDetails($section, $validated, $request->boolean('sec_is_evening'));
+
+            return $message;
+        });
 
         return redirect()->route($role === 'dean' ? 'dean.sections' : 'admin.sections')
             ->with('success', $message);
@@ -154,12 +164,17 @@ class SectionController extends Controller
         $collegeId = $this->collegeForRole($role);
         $section = $this->sectionQuery($collegeId)->findOrFail($id);
         $validated = $this->validateSection($request, $collegeId, $section);
+        if (! Schema::hasTable('section_academic_year')) {
+            return back()->with('error', 'Section academic-year storage is unavailable. Run database migrations before saving sections.');
+        }
 
-        $section->update([
-            ...$validated,
-            'sec_is_evening' => $request->boolean('sec_is_evening'),
-        ]);
-        $this->saveAcademicYearDetails($section, $validated, $request->boolean('sec_is_evening'));
+        DB::transaction(function () use ($section, $validated, $request): void {
+            $section->update([
+                ...$validated,
+                'sec_is_evening' => $request->boolean('sec_is_evening'),
+            ]);
+            $this->saveAcademicYearDetails($section, $validated, $request->boolean('sec_is_evening'));
+        });
 
         return redirect()->route($role === 'dean' ? 'dean.sections' : 'admin.sections')
             ->with('success', 'Section updated successfully.');
@@ -174,14 +189,14 @@ class SectionController extends Controller
             $section->studyLoads()->exists()
             || $section->schedules()->exists()
             || Section_Subject::query()->where('ssub_sec_id', $section->sec_id)->exists()
-            || (\Illuminate\Support\Facades\Schema::hasTable('schedule_archives')
-                && \Illuminate\Support\Facades\DB::table('schedule_archives')->where('sar_sec_id', $section->sec_id)->exists())
+            || (Schema::hasTable('schedule_archives')
+                && DB::table('schedule_archives')->where('sar_sec_id', $section->sec_id)->exists())
         ) {
             return back()->with('error', 'This section is already used by scheduling records and cannot be deleted.');
         }
 
-        if (\Illuminate\Support\Facades\Schema::hasTable('section_academic_year')) {
-            \Illuminate\Support\Facades\DB::table('section_academic_year')->where('say_sec_id', $section->sec_id)->delete();
+        if (Schema::hasTable('section_academic_year')) {
+            DB::table('section_academic_year')->where('say_sec_id', $section->sec_id)->delete();
         }
         $section->delete();
 
@@ -226,11 +241,7 @@ class SectionController extends Controller
 
     private function saveAcademicYearDetails(Section $section, array $validated, bool $isEvening): void
     {
-        if (! \Illuminate\Support\Facades\Schema::hasTable('section_academic_year')) {
-            return;
-        }
-
-        $query = \Illuminate\Support\Facades\DB::table('section_academic_year')
+        $query = DB::table('section_academic_year')
             ->where('say_sec_id', $section->sec_id)
             ->where('say_ay_id', $validated['sec_ay_id']);
         $values = [
@@ -246,9 +257,9 @@ class SectionController extends Controller
         if ($query->exists()) {
             $query->update($values);
         } else {
-            \Illuminate\Support\Facades\DB::table('section_academic_year')->insert([
+            DB::table('section_academic_year')->insert([
                 ...$values,
-                'say_id' => (string) \Illuminate\Support\Str::uuid(),
+                'say_id' => (string) Str::uuid(),
                 'say_sec_id' => $section->sec_id,
                 'say_ay_id' => $validated['sec_ay_id'],
                 'created_at' => now(),

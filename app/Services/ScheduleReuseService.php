@@ -11,6 +11,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 class ScheduleReuseService
@@ -405,6 +406,9 @@ class ScheduleReuseService
                 $mappings['sections'][$key] ?? null
             );
             $section = $sectionResolution['section'];
+            if ($section) {
+                $this->ensureSectionYearDetails($section, $destination);
+            }
             $courseResolution = $this->resolveCourse(
                 $course,
                 $sourceRow,
@@ -676,14 +680,36 @@ class ScheduleReuseService
 
     private function destinationSections(object $destination, string $departmentId, string $collegeId): Collection
     {
-        return Section::query()
+        $query = Section::query()
             ->where('sec_dept_id', $departmentId)
             ->whereHas('program', fn ($query) => $query->where('dept_college_id', $collegeId))
-            ->where(function ($query) {
-                $query->whereNull('sec_status')->orWhere('sec_status', 'active');
-            })
-            ->orderBy('sec_name')
-            ->get();
+            ->orderBy('sec_name');
+
+        if (Schema::hasTable('section_academic_year')) {
+            $query->whereHas('academicYearDetails', function ($details) use ($destination): void {
+                $details->where('say_ay_id', $destination->sem_ay_id)
+                    ->where(function ($status) {
+                        $status->whereNull('say_status')->orWhere('say_status', 'active');
+                    });
+            })->with([
+                'academicYearDetails' => fn ($details) => $details->where('say_ay_id', $destination->sem_ay_id),
+            ]);
+        } else {
+            $query->where('sec_ay_id', $destination->sem_ay_id)
+                ->where(function ($status) {
+                    $status->whereNull('sec_status')->orWhere('sec_status', 'active');
+                });
+        }
+
+        $sections = $query->get();
+        if (Schema::hasTable('section_academic_year')) {
+            $sections->each(fn (Section $section) => $this->applySectionYearDetails(
+                $section,
+                (string) $destination->sem_ay_id
+            ));
+        }
+
+        return $sections;
     }
 
     private function sectionCandidates(Collection $sections, Section $source, ?Course $course): Collection
@@ -707,6 +733,7 @@ class ScheduleReuseService
             ->first();
 
         if ($existing) {
+            $this->ensureSectionYearDetails($existing, $destination);
             return $existing;
         }
 
@@ -722,24 +749,40 @@ class ScheduleReuseService
             'sec_status' => 'active',
         ]);
 
-        if (DB::getSchemaBuilder()->hasTable('section_academic_year')) {
-            DB::table('section_academic_year')->updateOrInsert(
-                ['say_sec_id' => $section->sec_id, 'say_ay_id' => $destination->sem_ay_id],
-                [
-                    'say_id' => (string) \Illuminate\Support\Str::uuid(),
-                    'say_dept_id' => $section->sec_dept_id,
-                    'say_year_level' => $section->sec_year_level,
-                    'say_no_of_student' => 0,
-                    'say_max_capacity' => $section->sec_max_capacity,
-                    'say_status' => $section->sec_status,
-                    'say_is_evening' => $section->sec_is_evening,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]
-            );
-        }
+        $this->ensureSectionYearDetails($section, $destination);
 
         return $section;
+    }
+
+    private function ensureSectionYearDetails(Section $section, object $destination): void
+    {
+        abort_unless(
+            Schema::hasTable('section_academic_year'),
+            503,
+            'Section academic-year storage is unavailable. Run database migrations before reusing schedules.'
+        );
+
+        $query = DB::table('section_academic_year')
+            ->where('say_sec_id', $section->sec_id)
+            ->where('say_ay_id', $destination->sem_ay_id);
+        if ($query->exists()) {
+            return;
+        }
+
+        DB::table('section_academic_year')->insert([
+            'say_id' => (string) \Illuminate\Support\Str::uuid(),
+            'say_sec_id' => $section->sec_id,
+            'say_ay_id' => $destination->sem_ay_id,
+            'say_dept_id' => $section->sec_dept_id,
+            'say_sec_name' => $section->sec_name,
+            'say_year_level' => $section->sec_year_level,
+            'say_no_of_student' => $section->sec_no_of_student,
+            'say_max_capacity' => $section->sec_max_capacity,
+            'say_status' => $section->sec_status ?? 'active',
+            'say_is_evening' => $section->sec_is_evening,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     private function simulate(array &$plan): void

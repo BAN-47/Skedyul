@@ -712,7 +712,20 @@ class DeanDepartmentController extends Controller
         $activeFacultyCount = $activeFacultyCount ?? 0;
         $dayLoadTotal = $dayLoadTotal ?? 0;
         $eveningLoadTotal = $eveningLoadTotal ?? 0;
-        return view('dean.departments', compact('deptData', 'academicYear', 'semester', 'assignedCollege', 'managedDepartments', 'selectedDepartment', 'facultyMembers', 'facultyTotal', 'facultyRosterTotal', 'filters', 'sectionCount', 'activeFacultyCount', 'dayLoadTotal', 'eveningLoadTotal', 'pendingReviewCount', 'workloadAttentionCount', 'collegeFaculty', 'currentChair', 'currentDean', 'chairHistory', 'chairHistoryAvailable', 'deanHistory', 'departmentActivity'));
+
+        // Faculty in this college that no longer belong to any department
+        // (released by a delete, or never assigned). These would otherwise be
+        // invisible everywhere because every roster filters on fac_dept_id.
+        $unassignedFaculty = $assignedCollege
+            ? Faculty::with('user')
+                ->where('fac_college_id', $assignedCollege->college_id)
+                ->whereNull('fac_dept_id')
+                ->where('fac_is_placeholder', false)
+                ->orderBy('fac_last_name')->orderBy('fac_first_name')
+                ->get()
+            : collect();
+
+        return view('dean.departments', compact('deptData', 'academicYear', 'semester', 'assignedCollege', 'managedDepartments', 'selectedDepartment', 'facultyMembers', 'facultyTotal', 'facultyRosterTotal', 'filters', 'sectionCount', 'activeFacultyCount', 'dayLoadTotal', 'eveningLoadTotal', 'pendingReviewCount', 'workloadAttentionCount', 'collegeFaculty', 'currentChair', 'currentDean', 'chairHistory', 'chairHistoryAvailable', 'deanHistory', 'departmentActivity', 'unassignedFaculty'));
     }
 
     /**

@@ -196,6 +196,7 @@
                                     <option value="attention">Near or over limit</option>
                                     <option value="available">Within limit</option>
                                     <option value="no_load">No load</option>
+                                    <option value="unassigned">Unassigned faculty</option>
                                 </select>
                                 <div class="ml-auto flex flex-wrap items-center gap-2 text-xs text-slate-500">
                                     <label for="faculty-roster-page-size">Rows</label>
@@ -231,7 +232,7 @@
                                             <tr class="faculty-roster-row"
                                                 data-faculty-search="{{ strtolower($member->full_name . ' ' . $member->fac_rank . ' ' . $member->user?->usr_email . ' ' . $member->program?->dept_code . ' ' . $member->fac_employee_id . ' ' . $member->fac_special_position) }}"
                                                 data-designation="{{ strtolower($member->fac_special_position ?? '') }}"
-                                                data-workload="{{ $member->load_status === 'Not Yet Assigned' ? 'no_load' : (in_array($member->load_status, ['Near Max', 'Overload'], true) ? 'attention' : 'available') }}">
+                                                data-workload="{{ $member->fac_dept_id === null ? 'unassigned' : ($member->load_status === 'Not Yet Assigned' ? 'no_load' : (in_array($member->load_status, ['Near Max', 'Overload'], true) ? 'attention' : 'available')) }}">
                                                 <td class="p-3"><button type="button"
                                                         class="flex items-center gap-3 text-left"
                                                         onclick="showFacultyDetails(this)"
@@ -941,6 +942,62 @@
                     @endif
                     </div>
                     <div class="three-col mt-5" id="program-list-grid"></div>
+
+                    @if (isset($unassignedFaculty) && $unassignedFaculty->isNotEmpty())
+                    <section class="mt-6 rounded-2xl border border-amber-200 bg-amber-50/60 p-5 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 class="text-lg font-bold text-amber-900">Unassigned Faculty ({{ $unassignedFaculty->count() }})</h2>
+                                <p class="mt-1 text-sm text-amber-800">These faculty have no department. They were released from a deleted department, or were never assigned. Move them into a department to bring them back into the rosters.</p>
+                            </div>
+                        </div>
+                        <div class="mt-4 overflow-x-auto rounded-xl border border-amber-200 bg-white">
+                            <table class="w-full min-w-[760px] text-left text-sm">
+                                <thead class="bg-amber-50 text-xs uppercase text-amber-800">
+                                    <tr>
+                                        <th class="p-3">Name</th>
+                                        <th class="p-3">Email</th>
+                                        <th class="p-3">Rank</th>
+                                        <th class="p-3">Employment</th>
+                                        <th class="p-3">Account</th>
+                                        <th class="p-3">Assign to department</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-amber-100">
+                                    @foreach ($unassignedFaculty as $orphan)
+                                    <tr>
+                                        <td class="p-3 font-semibold text-slate-900">{{ $orphan->full_name }}</td>
+                                        <td class="p-3 text-slate-600">{{ $orphan->user?->usr_email ?? '—' }}</td>
+                                        <td class="p-3">{{ $orphan->fac_rank ?? '—' }}</td>
+                                        <td class="p-3">{{ ucfirst(str_replace('_', '-', $orphan->fac_employment_type ?? '—')) }}</td>
+                                        <td class="p-3">
+                                            @if ($orphan->user)
+                                                <span class="badge {{ $orphan->user->usr_is_active ? 'badge-green' : 'badge-grey' }}">{{ $orphan->user->usr_is_active ? 'Active' : 'Inactive' }}</span>
+                                            @else
+                                                <span class="badge badge-grey">No account</span>
+                                            @endif
+                                        </td>
+                                        <td class="p-3">
+                                            <form method="POST" action="" class="flex items-center gap-2 unassigned-assign-form">
+                                                @csrf
+                                                <input type="hidden" name="faculty_id" value="{{ $orphan->fac_id }}">
+                                                <select class="field-input" required
+                                                    onchange="const f=this.form; f.action = this.value ? '{{ url('dean/departments') }}/' + encodeURIComponent(this.value) + '/faculty' : ''; f.querySelector('button[type=submit]').disabled = !this.value;">
+                                                    <option value="">Select department</option>
+                                                    @foreach ($managedDepartments as $departmentOption)
+                                                        <option value="{{ $departmentOption->dept_id }}">{{ $departmentOption->dept_code }} · {{ $departmentOption->dept_name }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <button type="submit" class="topbar-btn btn-primary whitespace-nowrap" disabled>Assign</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                    @endif
                     </div>
                     <div id="program-detail-view"
                     style="{{ $selectedDepartment ? 'display:block;' : 'display:none;' }}">

@@ -80,6 +80,20 @@ class SectionManagementTest extends TestCase
             $table->timestamp('sec_created_at')->nullable();
             $table->timestamp('sec_updated_at')->nullable();
         });
+        Schema::create('section_academic_year', function (Blueprint $table) {
+            $table->uuid('say_id')->primary();
+            $table->uuid('say_sec_id');
+            $table->uuid('say_ay_id');
+            $table->uuid('say_dept_id');
+            $table->string('say_sec_name', 50);
+            $table->unsignedTinyInteger('say_year_level');
+            $table->unsignedInteger('say_no_of_student')->default(0);
+            $table->unsignedInteger('say_max_capacity')->default(40);
+            $table->string('say_status', 20)->default('active');
+            $table->boolean('say_is_evening')->default(false);
+            $table->timestamps();
+            $table->unique(['say_sec_id', 'say_ay_id']);
+        });
         Schema::create('study_load', function (Blueprint $table) {
             $table->uuid('sl_id')->primary();
             $table->uuid('sl_sec_id')->nullable();
@@ -145,6 +159,14 @@ class SectionManagementTest extends TestCase
             'sec_no_of_student' => 0,
             'sec_is_evening' => true,
         ]);
+        $this->assertDatabaseHas('section_academic_year', [
+            'say_sec_id' => $sectionId,
+            'say_ay_id' => $this->academicYearId,
+            'say_dept_id' => $this->programIds[0],
+            'say_sec_name' => 'BSIT-1A',
+            'say_year_level' => 1,
+            'say_is_evening' => true,
+        ]);
 
         $this->put(route('admin.sections.update', $sectionId), [
             ...$this->validSectionData(),
@@ -157,11 +179,18 @@ class SectionManagementTest extends TestCase
             'sec_name' => 'BSIT-1B',
             'sec_is_evening' => false,
         ]);
+        $this->assertDatabaseHas('section_academic_year', [
+            'say_sec_id' => $sectionId,
+            'say_ay_id' => $this->academicYearId,
+            'say_sec_name' => 'BSIT-1B',
+            'say_is_evening' => false,
+        ]);
 
         $this->delete(route('admin.sections.destroy', $sectionId))
             ->assertRedirect(route('admin.sections'));
 
         $this->assertDatabaseMissing('section', ['sec_id' => $sectionId]);
+        $this->assertDatabaseMissing('section_academic_year', ['say_sec_id' => $sectionId]);
     }
 
     public function test_admin_section_creation_rejects_angle_brackets_and_shows_modal_alert(): void
@@ -180,6 +209,22 @@ class SectionManagementTest extends TestCase
             ->assertOk()
             ->assertSee('section-validation-alert', false)
             ->assertSee('Angle brackets', false);
+    }
+
+    public function test_section_is_not_created_when_academic_year_detail_storage_is_missing(): void
+    {
+        Schema::drop('section_academic_year');
+
+        $this->actingAs($this->user('admin', 'system_admin'))
+            ->from(route('admin.sections'))
+            ->post(route('admin.sections.store'), $this->validSectionData())
+            ->assertRedirect(route('admin.sections'))
+            ->assertSessionHas(
+                'error',
+                'Section academic-year storage is unavailable. Run database migrations before saving sections.'
+            );
+
+        $this->assertDatabaseCount('section', 0);
     }
 
     public function test_dean_only_sees_and_manages_sections_in_their_college(): void

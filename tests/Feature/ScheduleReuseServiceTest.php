@@ -107,6 +107,20 @@ class ScheduleReuseServiceTest extends TestCase
             $table->timestamp('sec_created_at')->nullable();
             $table->timestamp('sec_updated_at')->nullable();
         });
+        Schema::create('section_academic_year', function (Blueprint $table) {
+            $table->uuid('say_id')->primary();
+            $table->uuid('say_sec_id');
+            $table->uuid('say_ay_id');
+            $table->uuid('say_dept_id');
+            $table->string('say_sec_name', 50);
+            $table->unsignedTinyInteger('say_year_level');
+            $table->unsignedInteger('say_no_of_student')->default(0);
+            $table->unsignedInteger('say_max_capacity')->default(40);
+            $table->string('say_status', 20)->default('active');
+            $table->boolean('say_is_evening')->default(false);
+            $table->timestamps();
+            $table->unique(['say_sec_id', 'say_ay_id']);
+        });
         Schema::create('room', function (Blueprint $table) {
             $table->uuid('room_id')->primary();
             $table->string('room_name');
@@ -290,6 +304,36 @@ class ScheduleReuseServiceTest extends TestCase
                 'sec_year_level' => 1,
             ],
         ]);
+        DB::table('section_academic_year')->insert([
+            [
+                'say_id' => (string) Str::uuid(),
+                'say_sec_id' => $this->sourceSectionId,
+                'say_ay_id' => $this->sourceYearId,
+                'say_dept_id' => $this->departmentId,
+                'say_sec_name' => 'CS-1A',
+                'say_year_level' => 1,
+                'say_no_of_student' => 0,
+                'say_max_capacity' => 40,
+                'say_status' => 'active',
+                'say_is_evening' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'say_id' => (string) Str::uuid(),
+                'say_sec_id' => $this->destinationSectionId,
+                'say_ay_id' => $this->destinationYearId,
+                'say_dept_id' => $this->departmentId,
+                'say_sec_name' => 'CS-1A',
+                'say_year_level' => 1,
+                'say_no_of_student' => 0,
+                'say_max_capacity' => 40,
+                'say_status' => 'active',
+                'say_is_evening' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
         DB::table('room')->insert([
             'room_id' => $this->roomId,
             'room_name' => 'Room 101',
@@ -448,6 +492,10 @@ class ScheduleReuseServiceTest extends TestCase
     public function test_pbs_preview_creates_the_archived_section_when_the_current_name_differs(): void
     {
         DB::table('section')->where('sec_id', $this->destinationSectionId)->update(['sec_name' => 'CS-1B']);
+        DB::table('section_academic_year')
+            ->where('say_sec_id', $this->destinationSectionId)
+            ->where('say_ay_id', $this->destinationYearId)
+            ->update(['say_sec_name' => 'CS-1B']);
         $createdSectionIds = [];
         $scheduler = Mockery::mock(ScheduleAssignmentService::class);
         $scheduler->shouldReceive('assign')->twice()->andReturnUsing(function (array $assignment) use (&$createdSectionIds) {
@@ -472,6 +520,7 @@ class ScheduleReuseServiceTest extends TestCase
     public function test_pbs_preview_creates_a_temporary_destination_section_but_does_not_save_it(): void
     {
         DB::table('section')->where('sec_id', $this->destinationSectionId)->delete();
+        DB::table('section_academic_year')->where('say_sec_id', $this->destinationSectionId)->delete();
         $scheduler = Mockery::mock(ScheduleAssignmentService::class);
         $scheduler->shouldReceive('assign')->twice()->andReturnUsing(function (array $assignment) {
             $this->assertSame('CS-1A', DB::table('section')->where('sec_id', $assignment['sec_id'])->value('sec_name'));
@@ -495,6 +544,7 @@ class ScheduleReuseServiceTest extends TestCase
     public function test_pbs_apply_creates_the_current_section_and_copies_schedules_atomically(): void
     {
         DB::table('section')->where('sec_id', $this->destinationSectionId)->delete();
+        DB::table('section_academic_year')->where('say_sec_id', $this->destinationSectionId)->delete();
         $lastSectionId = null;
         $scheduler = Mockery::mock(ScheduleAssignmentService::class);
         $scheduler->shouldReceive('assign')->times(6)->andReturnUsing(function (array $assignment) use (&$lastSectionId) {
@@ -512,20 +562,67 @@ class ScheduleReuseServiceTest extends TestCase
 
         $this->assertTrue($result['success']);
         $this->assertSame(2, $result['copied_count']);
-        $this->assertDatabaseHas('section', [
-            'sec_id' => $lastSectionId,
-            'sec_dept_id' => $this->departmentId,
-            'sec_ay_id' => $this->destinationYearId,
-            'sec_sem_id' => $this->destinationSemesterId,
-            'sec_name' => 'CS-1A',
-            'sec_year_level' => 1,
-            'sec_is_evening' => false,
-            'sec_no_of_student' => 0,
+        $this->assertDatabaseHas('section_academic_year', [
+            'say_sec_id' => $lastSectionId,
+            'say_ay_id' => $this->destinationYearId,
+            'say_dept_id' => $this->departmentId,
+            'say_sec_name' => 'CS-1A',
+            'say_year_level' => 1,
+            'say_is_evening' => false,
         ]);
         $this->assertSame(2, DB::table('schedule')->where('sch_sem_id', $this->destinationSemesterId)->count());
         $this->assertDatabaseHas('schedule', [
             'sch_sem_id' => $this->destinationSemesterId,
             'sch_sec_id' => $lastSectionId,
+        ]);
+    }
+
+    public function test_reuse_registers_a_stable_section_for_the_current_year_when_its_year_detail_is_missing(): void
+    {
+        DB::table('section')->where('sec_id', $this->destinationSectionId)->delete();
+        DB::table('section_academic_year')
+            ->where('say_sec_id', $this->destinationSectionId)
+            ->where('say_ay_id', $this->destinationYearId)
+            ->delete();
+        $this->assertDatabaseMissing('section_academic_year', [
+            'say_sec_id' => $this->sourceSectionId,
+            'say_ay_id' => $this->destinationYearId,
+        ]);
+
+        $previewScheduler = Mockery::mock(ScheduleAssignmentService::class);
+        $previewScheduler->shouldReceive('assign')->twice()->andReturn(['success' => true]);
+        $preview = (new ScheduleReuseService($previewScheduler))->preview(
+            'pbs',
+            $this->sourceSectionId,
+            $this->destinationSemesterId,
+            $this->sourceSemesterId
+        );
+
+        $this->assertTrue($preview['can_copy']);
+        $this->assertDatabaseMissing('section_academic_year', [
+            'say_sec_id' => $this->sourceSectionId,
+            'say_ay_id' => $this->destinationYearId,
+        ]);
+
+        $applyScheduler = Mockery::mock(ScheduleAssignmentService::class);
+        $applyScheduler->shouldReceive('assign')->times(6)->andReturnUsing(function (array $assignment) {
+            $this->assertSame($this->sourceSectionId, $assignment['sec_id']);
+            return ['success' => true, 'workload_override' => null];
+        });
+        $result = (new ScheduleReuseService($applyScheduler))->apply(
+            'pbs',
+            $this->sourceSectionId,
+            $this->destinationSemesterId,
+            $this->sourceSemesterId
+        );
+
+        $this->assertTrue($result['success']);
+        $this->assertDatabaseHas('section_academic_year', [
+            'say_sec_id' => $this->sourceSectionId,
+            'say_ay_id' => $this->destinationYearId,
+            'say_dept_id' => $this->departmentId,
+            'say_sec_name' => 'CS-1A',
+            'say_year_level' => 1,
         ]);
     }
 
@@ -570,6 +667,20 @@ class ScheduleReuseServiceTest extends TestCase
             'sec_sem_id' => $this->sourceSecondSemesterId,
             'sec_name' => 'CS-1B',
             'sec_year_level' => 1,
+        ]);
+        DB::table('section_academic_year')->insert([
+            'say_id' => (string) Str::uuid(),
+            'say_sec_id' => $sourceSectionId,
+            'say_ay_id' => $this->sourceYearId,
+            'say_dept_id' => $this->departmentId,
+            'say_sec_name' => 'CS-1B',
+            'say_year_level' => 1,
+            'say_no_of_student' => 0,
+            'say_max_capacity' => 40,
+            'say_status' => 'active',
+            'say_is_evening' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
         DB::table('schedule_archives')->insert([
             'sar_id' => $archiveId,
@@ -622,7 +733,10 @@ class ScheduleReuseServiceTest extends TestCase
         $this->assertTrue($preview['can_copy']);
         $this->assertSame(1, $preview['summary']['valid']);
         $this->assertSame(0, DB::table('schedule')->where('sch_sem_id', $this->destinationSecondSemesterId)->count());
-        $this->assertSame(0, DB::table('section')->where('sec_sem_id', $this->destinationSecondSemesterId)->count());
+        $this->assertDatabaseMissing('section_academic_year', [
+            'say_sec_id' => $sourceSectionId,
+            'say_ay_id' => $this->destinationYearId,
+        ]);
 
         $result = $reuse->apply(
             'pbt',
@@ -633,7 +747,11 @@ class ScheduleReuseServiceTest extends TestCase
         $this->assertTrue($result['success']);
         $this->assertSame(1, $result['copied_count']);
         $this->assertSame(1, DB::table('schedule')->where('sch_sem_id', $this->destinationSecondSemesterId)->count());
-        $this->assertSame(1, DB::table('section')->where('sec_sem_id', $this->destinationSecondSemesterId)->count());
+        $this->assertDatabaseHas('section_academic_year', [
+            'say_sec_id' => $sourceSectionId,
+            'say_ay_id' => $this->destinationYearId,
+            'say_sec_name' => 'CS-1B',
+        ]);
     }
 
     public function test_pbt_apply_copies_only_the_selected_schedule_rows(): void
@@ -675,6 +793,10 @@ class ScheduleReuseServiceTest extends TestCase
         DB::table('section')->where('sec_id', $this->sourceSectionId)->update([
             'sec_dept_id' => $otherDepartmentId,
         ]);
+        DB::table('section_academic_year')
+            ->where('say_sec_id', $this->sourceSectionId)
+            ->where('say_ay_id', $this->sourceYearId)
+            ->update(['say_dept_id' => $otherDepartmentId]);
 
         $scheduler = Mockery::mock(ScheduleAssignmentService::class);
         $scheduler->shouldNotReceive('assign');

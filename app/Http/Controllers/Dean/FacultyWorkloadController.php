@@ -71,7 +71,7 @@ class FacultyWorkloadController extends Controller
             'semester' => ['nullable', 'not_regex:/[<>]/', 'uuid', 'exists:semester,sem_id'],
             'department' => ['nullable', 'string', 'max:80', 'not_regex:/[<>]/'],
             'employment' => ['nullable', 'not_regex:/[<>]/', 'in:all,full_time,part_time'],
-            'status' => ['nullable', 'not_regex:/[<>]/', 'in:all,attention,available'],
+            'status' => ['nullable', 'not_regex:/[<>]/', 'in:all,attention,available,unassigned'],
             'search' => ['nullable', 'string', 'max:100', 'not_regex:/[<>]/'],
         ], [
             'not_regex' => 'Angle brackets (< and >) are not allowed.',
@@ -103,13 +103,14 @@ class FacultyWorkloadController extends Controller
             ->get()->groupBy('sl_fac_id')
             : collect();
 
-        // Include home faculty in this college and any outside faculty teaching
-        // one of its sections, so the Dean can see the full teaching picture.
+        // Include home faculty in this college (including those with no department),
+        // plus any outside faculty teaching one of its sections, so the Dean sees
+        // the full teaching picture and unassigned faculty are never invisible.
         $facultyIdsWithLoads = $loadsByFaculty->keys();
         $faculty = Faculty::with(['user', 'program'])
             ->where('fac_is_placeholder', false)
-            ->where(function ($query) use ($departmentIds, $facultyIdsWithLoads) {
-                $query->whereIn('fac_dept_id', $departmentIds);
+            ->where(function ($query) use ($dean, $departmentIds, $facultyIdsWithLoads) {
+                $query->where('fac_college_id', $dean->dean_college_id);
                 if ($facultyIdsWithLoads->isNotEmpty()) {
                     $query->orWhereIn('fac_id', $facultyIdsWithLoads);
                 }
@@ -156,7 +157,7 @@ class FacultyWorkloadController extends Controller
                     : null,
                 'rank' => $member->fac_rank,
                 'position' => $member->fac_special_position,
-                'department' => $member->program?->dept_code ?? 'Other department',
+                'department' => $member->program?->dept_code ?? ($member->fac_dept_id ? 'Other department' : 'Unassigned'),
                 'department_id' => $member->fac_dept_id,
                 'employment' => $member->fac_employment_type ?? 'full_time',
                 'active' => (bool) ($member->user?->usr_is_active ?? false),
@@ -185,10 +186,14 @@ class FacultyWorkloadController extends Controller
         $statusFilter = $data['status'] ?? 'all';
         $search = trim($data['search'] ?? '');
         $filtered = $rows->filter(function (array $row) use ($selectedDepartment, $employmentFilter, $statusFilter, $search) {
-            if ($selectedDepartment !== 'all' && $row['department_id'] !== $selectedDepartment) return false;
-            if ($employmentFilter !== 'all' && $row['employment'] !== $employmentFilter) return false;
-            if ($statusFilter === 'attention' && !in_array($row['status'], ['Near Limit', 'Over Limit'], true)) return false;
-            if ($statusFilter === 'available' && $row['status'] !== 'Within Limit') return false;
+            if ($statusFilter === 'unassigned') {
+                if (!empty($row['department_id'])) return false;
+            } else {
+                if ($selectedDepartment !== 'all' && $row['department_id'] !== $selectedDepartment) return false;
+                if ($employmentFilter !== 'all' && $row['employment'] !== $employmentFilter) return false;
+                if ($statusFilter === 'attention' && !in_array($row['status'], ['Near Limit', 'Over Limit'], true)) return false;
+                if ($statusFilter === 'available' && $row['status'] !== 'Within Limit') return false;
+            }
             return $search === '' || str_contains($row['search'], strtolower($search));
         })->values();
 

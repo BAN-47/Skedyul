@@ -101,6 +101,7 @@
                         <option value="all" @selected(old('status', $statusFilter) === 'all')>All statuses</option>
                         <option value="attention" @selected(old('status', $statusFilter) === 'attention')>Near / Over Limit</option>
                         <option value="available" @selected(old('status', $statusFilter) === 'available')>Within limit</option>
+                        <option value="unassigned" @selected(old('status', $statusFilter) === 'unassigned')>Unassigned (no department)</option>
                     </select>
                 </label>
                 <label class="text-xs font-semibold text-slate-500">Search Faculty
