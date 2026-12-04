@@ -50,8 +50,14 @@ class AuditActivityMiddleware
             };
             $status = $response->getStatusCode();
             $role = Str::headline($user->usr_role ?? 'user');
-            // Include the result so the log shows whether the requested change succeeded or failed.
+            // Keep the HTTP result and a short JSON error so admins can see why a save failed.
             $description = "Role: {$role}; Route: {$target}; HTTP {$status}";
+            if ($status >= 400) {
+                $reason = $this->failureReason($response);
+                if ($reason !== null) {
+                    $description .= '; Reason: ' . $reason;
+                }
+            }
 
             AuditActivityLogger::record(
                 $user,
@@ -72,5 +78,34 @@ class AuditActivityMiddleware
                 }
             }
         }
+    }
+
+    private function failureReason(Response $response): ?string
+    {
+        if (!str_contains(strtolower((string) $response->headers->get('Content-Type')), 'json')) {
+            return null;
+        }
+
+        $payload = json_decode((string) $response->getContent(), true);
+        if (!is_array($payload)) {
+            return null;
+        }
+
+        $messages = [];
+        if (isset($payload['message']) && is_string($payload['message'])) {
+            $messages[] = $payload['message'];
+        }
+        if (isset($payload['errors']) && is_array($payload['errors'])) {
+            foreach ($payload['errors'] as $fieldMessages) {
+                foreach ((array) $fieldMessages as $message) {
+                    if (is_string($message)) {
+                        $messages[] = $message;
+                    }
+                }
+            }
+        }
+
+        $reason = trim(implode(' ', array_unique($messages)));
+        return $reason === '' ? null : mb_substr($reason, 0, 500);
     }
 }

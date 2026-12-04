@@ -9,6 +9,8 @@ Schedule::command('app:purge-rejected-faculty-accounts')->daily();
 Schedule::command('app:deactivate-inactive-users')->daily();
 Schedule::command('app:deactivate-no-load')->daily();
 Schedule::command('schedule:auto-switch-semester')->dailyAt('00:05');
+// Keep the latest 12 months of user and direct database activity history.
+Schedule::command('activity-logs:prune')->monthlyOn(1, '02:00')->withoutOverlapping();
 
 
 

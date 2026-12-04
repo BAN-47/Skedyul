@@ -61,7 +61,13 @@
                                 ];
                                 $isFailed = str_starts_with((string) $log->al_action, 'Failed ');
                                 $description = preg_replace('/^Role: [^;]+; /', '', (string) $log->al_description);
-                                $description = preg_replace('/; HTTP \d{3}$/', '', $description);
+                                $httpStatus = null;
+                                $failureReason = null;
+                                if (preg_match('/; HTTP (\d{3})(?:; Reason: (.*))?$/', $description, $details)) {
+                                    $httpStatus = $details[1];
+                                    $failureReason = $details[2] ?? null;
+                                    $description = preg_replace('/; HTTP \d{3}(?:; Reason: .*)?$/', '', $description);
+                                }
                             @endphp
                             @php
                                 $localDate = \Illuminate\Support\Carbon::parse($log->al_created_at)->timezone(config('app.timezone'));
@@ -73,6 +79,8 @@
                                 <td>{{ $log->al_action }}</td>
                                 <td class="min-w-[220px] text-slate-500">
                                     <div>{{ $description ?: $log->al_target_table }}</div>
+                                    @if($httpStatus)<div class="mt-1 text-[10px] text-slate-400">HTTP {{ $httpStatus }}</div>@endif
+                                    @if($failureReason)<div class="mt-1 max-w-sm whitespace-normal text-xs text-rose-700">Reason: {{ $failureReason }}</div>@endif
                                     @if($log->al_target_id)<div class="mt-1 font-mono text-[10px] text-slate-400">ID: {{ $log->al_target_id }}</div>@endif
                                 </td>
                                 <td class="font-mono text-xs text-slate-500">{{ $log->al_ip_address ?: '—' }}</td>
