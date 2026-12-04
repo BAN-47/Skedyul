@@ -503,7 +503,7 @@ class ScheduleAssignmentService
                     && $schedule->sch_course_id === $data['subj_id']
                     && $schedule->sch_sem_id === $data['sem_id']
                     && $schedule->sch_sec_id !== $data['sec_id'];
-                $sourceLoadHasOtherSchedules = $isSameFacultySectionChange
+                $sourceLoadHasOtherSchedules = $sourceLoad
                     && Schedule::where('sch_load_id', $sourceLoad->sl_id)
                     ->where('sch_id', '!=', $schedule->sch_id)
                     ->exists();
@@ -526,53 +526,46 @@ class ScheduleAssignmentService
                 $isSameLoad = $targetLoad && $targetLoad->sl_id === $schedule->sch_load_id;
                 $targetLoadNeedsShiftMove = $targetLoad && $targetLoad->sl_shift !== $workloadShift;
 
-                // Use actual timetable time here, matching new assignments.
-                // First remove the old meeting if it is already counted in this
-                // faculty member's destination workload.
-                $hoursBeforeAssignment = $this->facultyScheduledHoursForLimit(
+                // Faculty workload is counted by course teaching hours (lecture
+                // hours plus stored lab teaching hours), not by one timetable
+                // meeting's duration. Treat this edit as a change to the existing
+                // study-load assignment so the same course is not added twice.
+                $hoursBeforeAssignment = $this->facultyHoursForLimit(
                     $faculty,
                     $data['fac_id'],
                     $data['sem_id'],
                     $workloadShift
                 );
-                $currentHours = $hoursBeforeAssignment;
-                if ($faculty->fac_employment_type !== 'part_time' && $targetLoadNeedsShiftMove) {
-                    // This load will move into the target shift, so include its
-                    // active meetings in the projected destination workload.
-                    $currentHours += self::scheduledHoursForLoads([$targetLoad]);
-                }
-
-                $oldMeetingCountsTowardTarget = (bool) $schedule->sch_is_active
-                    && $sourceLoad
+                $isPartTime = $faculty->fac_employment_type === 'part_time';
+                $sourceLoadCountsTowardTarget = $sourceLoad
                     && (string) $sourceLoad->sl_fac_id === (string) $data['fac_id']
                     && (string) $sourceLoad->sl_sem_id === (string) $data['sem_id']
-                    && (
-                        $faculty->fac_employment_type === 'part_time'
-                        || $sourceLoad->sl_shift === $workloadShift
-                        || (
-                            $targetLoadNeedsShiftMove
-                            && $targetLoad
-                            && (string) $sourceLoad->sl_id === (string) $targetLoad->sl_id
-                        )
-                    );
+                    && ($isPartTime || $sourceLoad->sl_shift === $workloadShift)
+                    && !$sourceLoadHasOtherSchedules
+                    && (!$targetLoad || (string) $sourceLoad->sl_id !== (string) $targetLoad->sl_id);
 
-                if ($oldMeetingCountsTowardTarget) {
-                    $currentHours = max(0, $currentHours - self::meetingHours([
-                        'start_time' => $schedule->sch_start_time,
-                        'end_time' => $schedule->sch_end_time,
-                    ]));
-                }
+                // Remove the old course only if this was its last schedule in
+                // the destination workload and the edit moves it to another load.
+                $hoursToRemove = $sourceLoadCountsTowardTarget
+                    ? self::courseHours($sourceLoad->subject)
+                    : 0.0;
 
-                $hoursToAdd = (bool) $schedule->sch_is_active ? self::meetingHours($data) : 0;
+                // An existing destination load already contributes its course
+                // hours. A load moving into a full-time faculty member's shift
+                // must be included in that shift's projected total.
+                $targetLoadAddsHours = !$targetLoad
+                    || ($targetLoadNeedsShiftMove && !$isPartTime);
+                $hoursToAdd = $targetLoadAddsHours ? self::courseHours($course) : 0.0;
+                $currentHours = max(0, $hoursBeforeAssignment - $hoursToRemove);
                 $projectedHours = round($currentHours + $hoursToAdd, 2);
                 $hoursBeforeAssignment = round($hoursBeforeAssignment, 2);
+                $hoursToRemove = round($hoursToRemove, 2);
+                $hoursToAdd = round($hoursToAdd, 2);
                 $maxHours = self::facultyMaxHours($faculty, $workloadShift);
                 if ($projectedHours > $maxHours && $projectedHours > $hoursBeforeAssignment) {
-                    $workloadName = $faculty->fac_employment_type === 'part_time'
-                        ? 'combined Day and Evening'
-                        : $workloadShift;
+                    $workloadName = $isPartTime ? 'combined Day and Evening' : $workloadShift;
                     throw new RuntimeException(
-                        "LOAD_LIMIT:Cannot assign {$course->course_code}. {$faculty->fac_first_name} {$faculty->fac_last_name} has {$hoursBeforeAssignment} scheduled hours in the {$workloadName} workload before this edit; the edited meeting would bring the total to {$projectedHours} hours (meeting duration: {$hoursToAdd} hours), above the {$maxHours}-hour limit."
+                        "LOAD_LIMIT:Cannot assign {$course->course_code}. {$faculty->fac_first_name} {$faculty->fac_last_name} has {$hoursBeforeAssignment} teaching hours in the {$workloadName} workload before this edit; this edit adds {$hoursToAdd} hours and removes {$hoursToRemove} hours, totaling {$projectedHours} against the {$maxHours}-hour limit."
                     );
                 }
                 $sourceLoadToDelete = null;
