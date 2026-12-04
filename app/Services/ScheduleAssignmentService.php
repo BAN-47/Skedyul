@@ -490,7 +490,6 @@ class ScheduleAssignmentService
                 }
 
                 $course = Course::findOrFail($data['subj_id']);
-                $courseHours = self::courseHours($course);
                 $scheduleShift = $data['shift'] ?? $schedule->sch_shift ?? 'day';
                 $sectionIsEvening = !empty($data['sec_id'])
                     && (bool) Section::whereKey($data['sec_id'])->value('sec_is_evening');
@@ -526,28 +525,35 @@ class ScheduleAssignmentService
                 $isSameLoad = $targetLoad && $targetLoad->sl_id === $schedule->sch_load_id;
                 $targetLoadNeedsShiftMove = $targetLoad && $targetLoad->sl_shift !== $workloadShift;
                 $sourceLoadToDelete = null;
+                $currentHours = $this->facultyScheduledHoursForLimit(
+                    $faculty,
+                    $data['fac_id'],
+                    $data['sem_id'],
+                    $workloadShift
+                );
+                $sourceMeetingHours = self::meetingHours([
+                    'start_time' => $schedule->sch_start_time,
+                    'end_time' => $schedule->sch_end_time,
+                ]);
+                $sameFacultyAndSemester = $schedule->sch_fac_id === $data['fac_id']
+                    && $schedule->sch_sem_id === $data['sem_id'];
+                $sourceHoursAreCounted = $sameFacultyAndSemester
+                    && ($faculty->fac_employment_type === 'part_time'
+                        || $sourceLoad?->sl_shift === $workloadShift);
+                if ($sourceHoursAreCounted) {
+                    $currentHours = max(0, $currentHours - $sourceMeetingHours);
+                }
+                $meetingHours = self::meetingHours($data);
+                $projectedHours = $currentHours + $meetingHours;
+                $maxHours = self::facultyMaxHours($faculty, $workloadShift);
+                $hoursBeforeUpdate = $currentHours + ($sourceHoursAreCounted ? $sourceMeetingHours : 0);
+                if ($projectedHours > $maxHours && $projectedHours > $hoursBeforeUpdate) {
+                    $workloadName = $faculty->fac_employment_type === 'part_time'
+                        ? 'combined Day and Evening'
+                        : $workloadShift;
+                    throw new RuntimeException("LOAD_LIMIT:Cannot assign {$course->course_code}. {$faculty->fac_first_name} {$faculty->fac_last_name} has {$currentHours} teaching hours in the {$workloadName} workload; this meeting adds {$meetingHours} hours, totaling {$projectedHours} against the {$maxHours}-hour limit.");
+                }
                 if ($isSameFacultySectionChange && !$sourceLoadHasOtherSchedules) {
-                    $sourceWorkloadShift = (bool) Section::whereKey($sourceLoad->sl_sec_id)->value('sec_is_evening')
-                        ? 'evening'
-                        : ($sourceLoad->sl_shift ?? 'day');
-                    if ($sourceWorkloadShift !== $workloadShift && !$targetLoad) {
-                        $currentHours = $this->facultyHoursForLimit(
-                            $faculty,
-                            $data['fac_id'],
-                            $data['sem_id'],
-                            $workloadShift
-                        );
-                        $hoursToAdd = $faculty->fac_employment_type === 'part_time' ? 0 : $courseHours;
-                        $projectedHours = $currentHours + $hoursToAdd;
-                        $maxHours = self::facultyMaxHours($faculty, $workloadShift);
-                        if ($projectedHours > $maxHours) {
-                            $workloadName = $faculty->fac_employment_type === 'part_time'
-                                ? 'combined Day and Evening'
-                                : $workloadShift;
-                            throw new RuntimeException("LOAD_LIMIT:Cannot move {$course->course_code}. {$faculty->fac_first_name} {$faculty->fac_last_name} has {$currentHours} teaching hours in the {$workloadName} workload; this course adds {$hoursToAdd} hours, totaling {$projectedHours} against the {$maxHours}-hour limit.");
-                        }
-                    }
-
                     if ($targetLoad && $targetLoad->sl_id !== $sourceLoad->sl_id) {
                         $schedule->sch_load_id = $targetLoad->sl_id;
                         $sourceLoadToDelete = $sourceLoad->sl_id;
@@ -558,51 +564,9 @@ class ScheduleAssignmentService
                         $schedule->sch_load_id = $sourceLoad->sl_id;
                     }
                 } elseif (!$isSameLoad || $targetLoadNeedsShiftMove) {
-                    $currentHours = $this->facultyHoursForLimit(
-                        $faculty,
-                        $data['fac_id'],
-                        $data['sem_id'],
-                        $workloadShift
-                    );
-                    $replacingSameFacultyLoad = $schedule->sch_fac_id === $data['fac_id'] && $schedule->sch_sem_id === $data['sem_id'];
-                    $sourceLoad = Study_Load::with('section')->find($schedule->sch_load_id);
-                    $sourceWorkloadShift = $sourceLoad?->section?->sec_is_evening
-                        ? 'evening'
-                        : ($sourceLoad?->sl_shift ?? 'day');
                     $oldLoadHasOtherSchedules = Schedule::where('sch_load_id', $schedule->sch_load_id)
                         ->where('sch_id', '!=', $schedule->sch_id)
                         ->exists();
-                    $willRemoveOldLoad = !$oldLoadHasOtherSchedules;
-                    if (
-                        $replacingSameFacultyLoad
-                        && $willRemoveOldLoad
-                        && (
-                            $sourceWorkloadShift === $workloadShift
-                            || $faculty->fac_employment_type === 'part_time'
-                        )
-                    ) {
-                        $oldCourse = Course::find($schedule->sch_course_id);
-                        $currentHours -= $oldCourse ? self::courseHours($oldCourse) : 0;
-                    }
-                    $hoursToAdd = 0;
-                    if (!$targetLoad || $targetLoadNeedsShiftMove) {
-                        $hoursToAdd = $courseHours;
-                        if (
-                            $faculty->fac_employment_type === 'part_time'
-                            && $targetLoad
-                            && !$isSameLoad
-                        ) {
-                            $hoursToAdd = 0;
-                        }
-                    }
-                    $projectedHours = $currentHours + $hoursToAdd;
-                    $maxHours = self::facultyMaxHours($faculty, $workloadShift);
-                    if ($projectedHours > $maxHours) {
-                        $workloadName = $faculty->fac_employment_type === 'part_time'
-                            ? 'combined Day and Evening'
-                            : $workloadShift;
-                        throw new RuntimeException("LOAD_LIMIT:Cannot assign {$course->course_code}. {$faculty->fac_first_name} {$faculty->fac_last_name} has {$currentHours} teaching hours in the {$workloadName} workload; this course adds {$hoursToAdd} hours, totaling {$projectedHours} against the {$maxHours}-hour limit.");
-                    }
                     if (!$targetLoad) {
                         $targetLoad = Study_Load::create([
                             'sl_fac_id' => $data['fac_id'],

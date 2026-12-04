@@ -317,4 +317,94 @@ class ScheduleSectionTransferTest extends TestCase
         $this->assertSame(9.0, app(ScheduleAssignmentService::class)->facultyHours($newFacultyId, $this->semesterId));
         $this->assertSame(36.0, app(ScheduleAssignmentService::class)->facultyHours($this->facultyId, $this->semesterId));
     }
+
+    public function test_editing_a_schedule_checks_its_meeting_duration_not_course_hours(): void
+    {
+        DB::table('course')->where('course_id', $this->courseId)->update(['course_lecture_hours' => 20]);
+        $extraLoads = DB::table('study_load')
+            ->where('sl_fac_id', $this->facultyId)
+            ->where('sl_course_id', '!=', $this->courseId)
+            ->get();
+        foreach (array_values($extraLoads->all()) as $index => $load) {
+            $day = ['Tuesday', 'Thursday', 'Friday', 'Sunday'][$index];
+            $endTime = ['21:00', '21:00', '22:00'][$index];
+            DB::table('schedule')->insert([
+                'sch_id' => (string) Str::uuid(),
+                'sch_load_id' => $load->sl_id,
+                'sch_fac_id' => $this->facultyId,
+                'sch_course_id' => $load->sl_course_id,
+                'sch_sec_id' => $this->oldSectionId,
+                'sch_room_id' => $this->roomId,
+                'sch_sem_id' => $this->semesterId,
+                'sch_day' => $day,
+                'sch_shift' => 'evening',
+                'sch_start_time' => '16:00',
+                'sch_end_time' => $endTime,
+                'sch_is_active' => true,
+            ]);
+        }
+
+        $otherUserId = (string) Str::uuid();
+        $otherFacultyId = (string) Str::uuid();
+        $otherLoadId = (string) Str::uuid();
+        $otherScheduleId = (string) Str::uuid();
+        DB::table('USER')->insert(['usr_id' => $otherUserId, 'usr_is_active' => true]);
+        DB::table('faculty')->insert([
+            'fac_id' => $otherFacultyId,
+            'fac_usr_id' => $otherUserId,
+            'fac_first_name' => 'Other',
+            'fac_last_name' => 'Teacher',
+            'fac_employment_type' => 'full_time',
+        ]);
+        DB::table('study_load')->insert([
+            'sl_id' => $otherLoadId,
+            'sl_fac_id' => $otherFacultyId,
+            'sl_course_id' => $this->courseId,
+            'sl_sec_id' => $this->oldSectionId,
+            'sl_sem_id' => $this->semesterId,
+            'sl_shift' => 'evening',
+        ]);
+        DB::table('schedule')->insert([
+            'sch_id' => $otherScheduleId,
+            'sch_load_id' => $otherLoadId,
+            'sch_fac_id' => $otherFacultyId,
+            'sch_course_id' => $this->courseId,
+            'sch_sec_id' => $this->oldSectionId,
+            'sch_room_id' => $this->roomId,
+            'sch_sem_id' => $this->semesterId,
+            'sch_day' => 'Saturday',
+            'sch_shift' => 'evening',
+            'sch_start_time' => '16:00',
+            'sch_end_time' => '19:00',
+            'sch_is_active' => true,
+        ]);
+
+        $service = app(ScheduleAssignmentService::class);
+        $this->assertSame(22.0, $service->facultyScheduledHoursForLimit(
+            \App\Models\Faculty::findOrFail($this->facultyId),
+            $this->facultyId,
+            $this->semesterId,
+            'evening'
+        ));
+
+        $result = $service->update($otherScheduleId, [
+            'fac_id' => $this->facultyId,
+            'subj_id' => $this->courseId,
+            'sec_id' => $this->oldSectionId,
+            'room_id' => $this->roomId,
+            'sem_id' => $this->semesterId,
+            'day' => 'Saturday',
+            'start_time' => '16:30',
+            'end_time' => '21:30',
+            'shift' => 'evening',
+        ]);
+
+        $this->assertTrue($result['success'], $result['message'] ?? 'A five-hour meeting should fit below the evening workload limit.');
+        $this->assertSame(27.0, $service->facultyScheduledHoursForLimit(
+            \App\Models\Faculty::findOrFail($this->facultyId),
+            $this->facultyId,
+            $this->semesterId,
+            'evening'
+        ));
+    }
 }
