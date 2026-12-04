@@ -93,8 +93,10 @@ class ScheduleAssignmentService
 
         // Monday through Saturday have a protected lunch break from 12:00–1:00.
         // Any class that touches this time range is rejected; Sunday has no noon block.
-        if (in_array($day, ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], true)
-            && $start < '13:00' && $end > '12:00') {
+        if (
+            in_array($day, ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], true)
+            && $start < '13:00' && $end > '12:00'
+        ) {
             return 'Schedules cannot overlap the 12:00 PM–1:00 PM noon break.';
         }
 
@@ -264,7 +266,6 @@ class ScheduleAssignmentService
                         $loadQuery->where('sl_sec_id', $data['sec_id']);
                     }
                     $studyLoad = $loadQuery->withExists('schedules')->first();
-                    $courseHours = self::courseHours($course);
                     $sectionIsEvening = !empty($data['sec_id'])
                         && (bool) Section::whereKey($data['sec_id'])->value('sec_is_evening');
                     $workloadShift = self::workloadShiftForAssignment(
@@ -490,7 +491,6 @@ class ScheduleAssignmentService
                 }
 
                 $course = Course::findOrFail($data['subj_id']);
-                $courseHours = self::courseHours($course);
                 $scheduleShift = $data['shift'] ?? $schedule->sch_shift ?? 'day';
                 $sectionIsEvening = !empty($data['sec_id'])
                     && (bool) Section::whereKey($data['sec_id'])->value('sec_is_evening');
@@ -525,29 +525,58 @@ class ScheduleAssignmentService
                 }
                 $isSameLoad = $targetLoad && $targetLoad->sl_id === $schedule->sch_load_id;
                 $targetLoadNeedsShiftMove = $targetLoad && $targetLoad->sl_shift !== $workloadShift;
+
+                // Use actual timetable time here, matching new assignments.
+                // First remove the old meeting if it is already counted in this
+                // faculty member's destination workload.
+                $hoursBeforeAssignment = $this->facultyScheduledHoursForLimit(
+                    $faculty,
+                    $data['fac_id'],
+                    $data['sem_id'],
+                    $workloadShift
+                );
+                $currentHours = $hoursBeforeAssignment;
+                if ($faculty->fac_employment_type !== 'part_time' && $targetLoadNeedsShiftMove) {
+                    // This load will move into the target shift, so include its
+                    // active meetings in the projected destination workload.
+                    $currentHours += self::scheduledHoursForLoads([$targetLoad]);
+                }
+
+                $oldMeetingCountsTowardTarget = (bool) $schedule->sch_is_active
+                    && $sourceLoad
+                    && (string) $sourceLoad->sl_fac_id === (string) $data['fac_id']
+                    && (string) $sourceLoad->sl_sem_id === (string) $data['sem_id']
+                    && (
+                        $faculty->fac_employment_type === 'part_time'
+                        || $sourceLoad->sl_shift === $workloadShift
+                        || (
+                            $targetLoadNeedsShiftMove
+                            && $targetLoad
+                            && (string) $sourceLoad->sl_id === (string) $targetLoad->sl_id
+                        )
+                    );
+
+                if ($oldMeetingCountsTowardTarget) {
+                    $currentHours = max(0, $currentHours - self::meetingHours([
+                        'start_time' => $schedule->sch_start_time,
+                        'end_time' => $schedule->sch_end_time,
+                    ]));
+                }
+
+                $hoursToAdd = (bool) $schedule->sch_is_active ? self::meetingHours($data) : 0;
+                $projectedHours = round($currentHours + $hoursToAdd, 2);
+                $hoursBeforeAssignment = round($hoursBeforeAssignment, 2);
+                $maxHours = self::facultyMaxHours($faculty, $workloadShift);
+                if ($projectedHours > $maxHours && $projectedHours > $hoursBeforeAssignment) {
+                    $workloadName = $faculty->fac_employment_type === 'part_time'
+                        ? 'combined Day and Evening'
+                        : $workloadShift;
+                    throw new RuntimeException(
+                        "LOAD_LIMIT:Cannot assign {$course->course_code}. {$faculty->fac_first_name} {$faculty->fac_last_name} has {$hoursBeforeAssignment} scheduled hours in the {$workloadName} workload before this edit; the edited meeting would bring the total to {$projectedHours} hours (meeting duration: {$hoursToAdd} hours), above the {$maxHours}-hour limit."
+                    );
+                }
                 $sourceLoadToDelete = null;
                 if ($isSameFacultySectionChange && !$sourceLoadHasOtherSchedules) {
-                    $sourceWorkloadShift = (bool) Section::whereKey($sourceLoad->sl_sec_id)->value('sec_is_evening')
-                        ? 'evening'
-                        : ($sourceLoad->sl_shift ?? 'day');
-                    if ($sourceWorkloadShift !== $workloadShift && !$targetLoad) {
-                        $currentHours = $this->facultyHoursForLimit(
-                            $faculty,
-                            $data['fac_id'],
-                            $data['sem_id'],
-                            $workloadShift
-                        );
-                        $hoursToAdd = $faculty->fac_employment_type === 'part_time' ? 0 : $courseHours;
-                        $projectedHours = $currentHours + $hoursToAdd;
-                        $maxHours = self::facultyMaxHours($faculty, $workloadShift);
-                        if ($projectedHours > $maxHours) {
-                            $workloadName = $faculty->fac_employment_type === 'part_time'
-                                ? 'combined Day and Evening'
-                                : $workloadShift;
-                            throw new RuntimeException("LOAD_LIMIT:Cannot move {$course->course_code}. {$faculty->fac_first_name} {$faculty->fac_last_name} has {$currentHours} teaching hours in the {$workloadName} workload; this course adds {$hoursToAdd} hours, totaling {$projectedHours} against the {$maxHours}-hour limit.");
-                        }
-                    }
-
                     if ($targetLoad && $targetLoad->sl_id !== $sourceLoad->sl_id) {
                         $schedule->sch_load_id = $targetLoad->sl_id;
                         $sourceLoadToDelete = $sourceLoad->sl_id;
@@ -558,51 +587,6 @@ class ScheduleAssignmentService
                         $schedule->sch_load_id = $sourceLoad->sl_id;
                     }
                 } elseif (!$isSameLoad || $targetLoadNeedsShiftMove) {
-                    $currentHours = $this->facultyHoursForLimit(
-                        $faculty,
-                        $data['fac_id'],
-                        $data['sem_id'],
-                        $workloadShift
-                    );
-                    $replacingSameFacultyLoad = $schedule->sch_fac_id === $data['fac_id'] && $schedule->sch_sem_id === $data['sem_id'];
-                    $sourceLoad = Study_Load::with('section')->find($schedule->sch_load_id);
-                    $sourceWorkloadShift = $sourceLoad?->section?->sec_is_evening
-                        ? 'evening'
-                        : ($sourceLoad?->sl_shift ?? 'day');
-                    $oldLoadHasOtherSchedules = Schedule::where('sch_load_id', $schedule->sch_load_id)
-                        ->where('sch_id', '!=', $schedule->sch_id)
-                        ->exists();
-                    $willRemoveOldLoad = !$oldLoadHasOtherSchedules;
-                    if (
-                        $replacingSameFacultyLoad
-                        && $willRemoveOldLoad
-                        && (
-                            $sourceWorkloadShift === $workloadShift
-                            || $faculty->fac_employment_type === 'part_time'
-                        )
-                    ) {
-                        $oldCourse = Course::find($schedule->sch_course_id);
-                        $currentHours -= $oldCourse ? self::courseHours($oldCourse) : 0;
-                    }
-                    $hoursToAdd = 0;
-                    if (!$targetLoad || $targetLoadNeedsShiftMove) {
-                        $hoursToAdd = $courseHours;
-                        if (
-                            $faculty->fac_employment_type === 'part_time'
-                            && $targetLoad
-                            && !$isSameLoad
-                        ) {
-                            $hoursToAdd = 0;
-                        }
-                    }
-                    $projectedHours = $currentHours + $hoursToAdd;
-                    $maxHours = self::facultyMaxHours($faculty, $workloadShift);
-                    if ($projectedHours > $maxHours) {
-                        $workloadName = $faculty->fac_employment_type === 'part_time'
-                            ? 'combined Day and Evening'
-                            : $workloadShift;
-                        throw new RuntimeException("LOAD_LIMIT:Cannot assign {$course->course_code}. {$faculty->fac_first_name} {$faculty->fac_last_name} has {$currentHours} teaching hours in the {$workloadName} workload; this course adds {$hoursToAdd} hours, totaling {$projectedHours} against the {$maxHours}-hour limit.");
-                    }
                     if (!$targetLoad) {
                         $targetLoad = Study_Load::create([
                             'sl_fac_id' => $data['fac_id'],
@@ -660,7 +644,8 @@ class ScheduleAssignmentService
         }
         if (($oldFacultyId !== $data['fac_id'] || $oldSemesterId !== $data['sem_id'])
             && $oldFacultyId
-            && !app(UnassignedFacultyService::class)->isPlaceholder($oldFacultyId)) {
+            && !app(UnassignedFacultyService::class)->isPlaceholder($oldFacultyId)
+        ) {
             $this->syncWorkload($oldFacultyId, $oldSemesterId);
         }
         if ($placeholder && $schedule->sch_fac_assignment_dept_id) {
@@ -669,9 +654,11 @@ class ScheduleAssignmentService
                 (string) $schedule->sch_fac_assignment_dept_id,
                 (string) $schedule->sch_sem_id
             );
-        } elseif (app(UnassignedFacultyService::class)->isPlaceholder($oldFacultyId)
+        } elseif (
+            app(UnassignedFacultyService::class)->isPlaceholder($oldFacultyId)
             && $oldAssignmentDepartmentId
-            && $oldSemesterId) {
+            && $oldSemesterId
+        ) {
             app(UnassignedFacultyService::class)->syncDepartmentNotification(
                 (string) $oldAssignmentDepartmentId,
                 (string) $oldSemesterId
@@ -702,13 +689,13 @@ class ScheduleAssignmentService
                 : collect([$schedule]);
 
             $unassignedNoticeScopes = $schedulesToDelete
-                ->filter(fn ($item) => app(UnassignedFacultyService::class)->isPlaceholder((string) $item->sch_fac_id))
-                ->map(fn ($item) => [
+                ->filter(fn($item) => app(UnassignedFacultyService::class)->isPlaceholder((string) $item->sch_fac_id))
+                ->map(fn($item) => [
                     'department_id' => $item->sch_fac_assignment_dept_id,
                     'semester_id' => $item->sch_sem_id,
                 ])
-                ->filter(fn ($scope) => $scope['department_id'] && $scope['semester_id'])
-                ->unique(fn ($scope) => $scope['department_id'] . '|' . $scope['semester_id'])
+                ->filter(fn($scope) => $scope['department_id'] && $scope['semester_id'])
+                ->unique(fn($scope) => $scope['department_id'] . '|' . $scope['semester_id'])
                 ->values();
 
             $loadIds = $schedulesToDelete->pluck('sch_load_id')->filter()->unique();
@@ -991,8 +978,10 @@ class ScheduleAssignmentService
 
     public function syncWorkload(string $facultyId, string $semesterId, ?float $knownTotalHours = null): float
     {
-        if ($facultyId === UnassignedFacultyService::FACULTY_ID
-            || app(UnassignedFacultyService::class)->isPlaceholder($facultyId)) {
+        if (
+            $facultyId === UnassignedFacultyService::FACULTY_ID
+            || app(UnassignedFacultyService::class)->isPlaceholder($facultyId)
+        ) {
             return 0.0;
         }
         $semester = Semester::find($semesterId);
@@ -1031,20 +1020,20 @@ class ScheduleAssignmentService
             ->where('sl_sem_id', $semesterId)
             ->get();
         $activeLoadIds = $loads
-            ->filter(fn ($load) => $load->schedules->contains(
-                fn ($schedule) => (bool) $schedule->sch_is_active
+            ->filter(fn($load) => $load->schedules->contains(
+                fn($schedule) => (bool) $schedule->sch_is_active
             ))
             ->pluck('sl_id')
-            ->map(fn ($id) => (string) $id)
+            ->map(fn($id) => (string) $id)
             ->all();
-        $shiftForLoad = fn ($load) => $load->section?->sec_is_evening
+        $shiftForLoad = fn($load) => $load->section?->sec_is_evening
             ? 'evening'
             : ($load->sl_shift ?: 'day');
         $dayHours = self::scheduledHoursForLoads(
-            $loads->filter(fn ($load) => $shiftForLoad($load) === 'day')
+            $loads->filter(fn($load) => $shiftForLoad($load) === 'day')
         );
         $eveningHours = self::scheduledHoursForLoads(
-            $loads->filter(fn ($load) => $shiftForLoad($load) === 'evening')
+            $loads->filter(fn($load) => $shiftForLoad($load) === 'evening')
         );
         $partTimeHours = $dayHours + $eveningHours;
         $dayCap = self::facultyMaxHours($faculty, 'day');
@@ -1119,8 +1108,8 @@ class ScheduleAssignmentService
         $facultyClash = app(UnassignedFacultyService::class)->isPlaceholder($data['fac_id'] ?? null)
             ? null
             : (clone $base)->where('sch_fac_id', $data['fac_id'])
-                ->with(['subject', 'section', 'faculty'])
-                ->first();
+            ->with(['subject', 'section', 'faculty'])
+            ->first();
         $sameSharedOjtMeeting = $isSharedOjt && $facultyClash
             && self::isOjt($facultyClash->subject)
             && $facultyClash->sch_course_id === $course?->course_id
