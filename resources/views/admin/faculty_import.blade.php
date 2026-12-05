@@ -235,11 +235,10 @@
                         </div>
 
                         <div class="mt-5 max-h-[55vh] overflow-auto rounded-xl border border-slate-200">
-                            <table class="min-w-full text-left text-sm">
+                            <table id="faculty-preview-table" class="min-w-full text-left text-sm">
                                 <thead
                                     class="sticky top-0 z-10 bg-slate-100 text-xs uppercase tracking-wide text-slate-600">
                                     <tr>
-                                        <th scope="col" class="whitespace-nowrap px-3 py-3">CSV row</th>
                                         <th scope="col" class="whitespace-nowrap px-3 py-3">Employee ID</th>
                                         <th scope="col" class="px-3 py-3">Faculty member</th>
                                         <th scope="col" class="px-3 py-3">Sign-in email</th>
@@ -250,8 +249,6 @@
                                 <tbody class="divide-y divide-slate-100">
                                     @foreach ($preview['rows'] as $row)
                                         <tr class="{{ $row['ready'] ? 'hover:bg-slate-50' : 'bg-red-50/70' }}">
-                                            <td class="whitespace-nowrap px-3 py-3 text-slate-500">{{ $row['line'] }}
-                                            </td>
                                             <td class="whitespace-nowrap px-3 py-3 font-medium text-slate-800">
                                                 {{ $row['data']['employee_id'] }}</td>
                                             <td class="px-3 py-3">
@@ -280,11 +277,66 @@
                                 </tbody>
                             </table>
                         </div>
+                        @if (count($preview['rows']) > 10)
+                            <nav id="faculty-preview-pagination"
+                                class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600"
+                                aria-label="Faculty preview pages">
+                                <span id="faculty-preview-page-status" aria-live="polite"></span>
+                                <div class="flex items-center gap-2">
+                                    <button id="faculty-preview-previous" type="button"
+                                        class="rounded-lg border border-slate-300 px-3 py-2 font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Previous</button>
+                                    <span id="faculty-preview-page-number" class="min-w-20 text-center"></span>
+                                    <button id="faculty-preview-next" type="button"
+                                        class="rounded-lg border border-slate-300 px-3 py-2 font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Next</button>
+                                </div>
+                            </nav>
+                        @endif
                     </section>
                 @endif
             </main>
         </div>
     </div>
+    <script>
+        (() => {
+            const table = document.getElementById("faculty-preview-table");
+            const pagination = document.getElementById("faculty-preview-pagination");
+            if (!table || !pagination) return;
+            const rows = Array.from(table.querySelectorAll("tbody tr"));
+            const pageSize = 10;
+            const pageCount = Math.ceil(rows.length / pageSize);
+            let currentPage = 1;
+            const status = document.getElementById("faculty-preview-page-status");
+            const pageNumber = document.getElementById("faculty-preview-page-number");
+            const previous = document.getElementById("faculty-preview-previous");
+            const next = document.getElementById("faculty-preview-next");
+            const showPage = () => {
+                const firstIndex = (currentPage - 1) * pageSize;
+                rows.forEach((row, index) => {
+                    row.hidden = index < firstIndex || index >= firstIndex + pageSize;
+                });
+                const firstShown = firstIndex + 1;
+                const lastShown = Math.min(firstIndex + pageSize, rows.length);
+                status.textContent = "Showing " + firstShown + "–" + lastShown + " of " + rows.length +
+                    " faculty rows";
+                pageNumber.textContent = "Page " + currentPage + " of " + pageCount;
+                previous.disabled = currentPage === 1;
+                next.disabled = currentPage === pageCount;
+            };
+            previous.addEventListener("click", () => {
+                if (currentPage > 1) {
+                    currentPage--;
+                    showPage();
+                }
+            });
+            next.addEventListener("click", () => {
+                if (currentPage < pageCount) {
+                    currentPage++;
+                    showPage();
+                }
+            });
+            showPage();
+        })();
+    </script>
 </body>
 
 </html>
