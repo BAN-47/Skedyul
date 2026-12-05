@@ -175,19 +175,13 @@ class PbtController extends Controller
                 )
                 ->where('sch_is_active', true)
                 ->whereHas('studyLoad', fn($q) => $q->where('sl_fac_id', $selectedFaculty->fac_id))
-                ->where(function ($query) use ($shiftKey) {
-                    if ($shiftKey === 'evening') {
-                        $query->whereHas('studyLoad', fn($load) => $load->where('sl_shift', 'evening'))
-                            ->orWhereHas('section', fn($section) => $section->where('sec_is_evening', true));
-                    } else {
-                        $query->whereHas('studyLoad', fn($load) => $load->where('sl_shift', 'day'))
-                            ->whereDoesntHave('section', fn($section) => $section->where('sec_is_evening', true));
-                    }
-                })
-                ->with(['subject', 'section', 'room', 'studyLoad'])
+                ->with(['subject', 'section', 'room', 'studyLoad.subject', 'studyLoad.section'])
                 ->orderBy('sch_day')
                 ->orderBy('sch_start_time')
-                ->get();
+                ->get()
+                ->filter(fn ($schedule) => $schedule->studyLoad
+                    && ScheduleAssignmentService::workloadShiftForLoad($schedule->studyLoad) === $shiftKey)
+                ->values();
         }
 
         // Every active department chair with a Faculty row can be selected.
@@ -418,9 +412,7 @@ class PbtController extends Controller
             ->with('subject', 'section', 'schedules')
             ->get();
 
-        $shiftForLoad = fn($load) => $load->section?->sec_is_evening
-            ? 'evening'
-            : ($load->sl_shift ?? 'day');
+        $shiftForLoad = fn($load) => ScheduleAssignmentService::workloadShiftForLoad($load);
         $loads = $allLoads->filter(fn($load) => $shiftForLoad($load) === $shift)->values();
 
         // Academic credit units and scheduled weekly contact hours are
