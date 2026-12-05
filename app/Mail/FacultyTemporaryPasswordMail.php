@@ -24,11 +24,11 @@ class FacultyTemporaryPasswordMail extends Mailable
     {
         return new Envelope(subject: $this->isPreview
             ? 'SKEDYUL — Temporary Password Email Preview'
-            : 'Your SKEDYUL faculty account is ready');
+            : 'Your SKEDYUL faculty account is ready — sign-in details inside');
     }
 
     public function content(): Content
     {
-        return new Content(markdown: 'emails.faculty_temporary_password');
+        return new Content(view: 'emails.faculty_temporary_password');
     }
 }

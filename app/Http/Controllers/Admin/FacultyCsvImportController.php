@@ -18,13 +18,26 @@ use Throwable;
 class FacultyCsvImportController extends Controller
 {
     private const REQUIRED_HEADERS = [
-        'employee_id', 'first_name', 'last_name', 'email', 'phone_number',
-        'department_code', 'employment_type',
+        'employee_id',
+        'first_name',
+        'last_name',
+        'email',
+        'phone_number',
+        'department_code',
+        'employment_type',
     ];
 
     private const ALLOWED_HEADERS = [
-        'employee_id', 'first_name', 'middle_name', 'last_name', 'suffix',
-        'email', 'phone_number', 'department_code', 'employment_type', 'rank',
+        'employee_id',
+        'first_name',
+        'middle_name',
+        'last_name',
+        'suffix',
+        'email',
+        'phone_number',
+        'department_code',
+        'employment_type',
+        'rank',
     ];
 
     public function index()
@@ -47,11 +60,6 @@ class FacultyCsvImportController extends Controller
             'summary' => $summary,
             'credentialsReady' => session()->has('faculty_csv_credentials'),
         ]);
-    }
-
-    public function template()
-    {
-        return response()->download(storage_path('app/templates/faculty-hr-import-example.csv'));
     }
 
     public function preview(Request $request)
@@ -98,7 +106,7 @@ class FacultyCsvImportController extends Controller
             $line = 1;
             while (($values = fgetcsv($handle, null, ',', '"', '\\')) !== false) {
                 $line++;
-                if ($values === [null] || count(array_filter($values, fn ($value) => trim((string) $value) !== '')) === 0) {
+                if ($values === [null] || count(array_filter($values, fn($value) => trim((string) $value) !== '')) === 0) {
                     continue;
                 }
                 if (count($rawRows) >= 1000) {
@@ -122,11 +130,11 @@ class FacultyCsvImportController extends Controller
         }
 
         $departments = Departments::query()->get(['dept_id', 'dept_code', 'dept_college_id'])
-            ->groupBy(fn ($department) => strtolower(trim((string) $department->dept_code)));
+            ->groupBy(fn($department) => strtolower(trim((string) $department->dept_code)));
         $employeeIds = Faculty::query()->whereNotNull('fac_employee_id')->pluck('fac_employee_id')
-            ->map(fn ($id) => strtolower(trim((string) $id)))->all();
+            ->map(fn($id) => strtolower(trim((string) $id)))->all();
         $emails = User::query()->pluck('usr_email')
-            ->map(fn ($email) => strtolower(trim((string) $email)))->all();
+            ->map(fn($email) => strtolower(trim((string) $email)))->all();
 
         $knownEmployeeIds = array_fill_keys($employeeIds, true);
         $knownEmails = array_fill_keys($emails, true);
@@ -161,7 +169,10 @@ class FacultyCsvImportController extends Controller
                 }
             }
             $fullName = trim(implode(' ', array_filter([
-                $data['first_name'], $data['middle_name'], $data['last_name'], $data['suffix'],
+                $data['first_name'],
+                $data['middle_name'],
+                $data['last_name'],
+                $data['suffix'],
             ])));
             if (strlen($fullName) > 150) {
                 $errors[] = 'The combined name must be 150 characters or fewer.';
@@ -239,7 +250,7 @@ class FacultyCsvImportController extends Controller
         session()->put('faculty_csv_preview', $preview);
         session()->forget(['faculty_csv_summary', 'faculty_csv_credentials', 'faculty_csv_errors']);
 
-        $readyCount = count(array_filter($rows, fn ($row) => $row['ready']));
+        $readyCount = count(array_filter($rows, fn($row) => $row['ready']));
         AuditActivityLogger::record(
             $request->user(),
             'Previewed faculty CSV',
@@ -259,7 +270,7 @@ class FacultyCsvImportController extends Controller
         abort_unless(is_array($preview) && hash_equals((string) ($preview['id'] ?? ''), (string) $request->input('preview_id')), 404);
         abort_if(now()->timestamp - (int) ($preview['created_at'] ?? 0) > 1800, 419, 'The import preview expired. Upload the CSV again.');
 
-        $readyRows = array_values(array_filter($preview['rows'] ?? [], fn ($row) => ! empty($row['ready'])));
+        $readyRows = array_values(array_filter($preview['rows'] ?? [], fn($row) => ! empty($row['ready'])));
         if (! $readyRows) {
             return back()->withErrors(['faculty_csv' => 'There are no valid rows to import. Correct the CSV and upload it again.']);
         }
@@ -274,7 +285,10 @@ class FacultyCsvImportController extends Controller
                     $user = User::create([
                         'usr_id' => (string) Str::uuid(),
                         'usr_name' => trim(implode(' ', array_filter([
-                            $data['first_name'], $data['middle_name'], $data['last_name'], $data['suffix'],
+                            $data['first_name'],
+                            $data['middle_name'],
+                            $data['last_name'],
+                            $data['suffix'],
                         ]))),
                         'usr_first_name' => $data['first_name'],
                         'usr_middle_name' => $data['middle_name'] ?: null,
@@ -303,7 +317,10 @@ class FacultyCsvImportController extends Controller
                     $credentials[] = [
                         'employee_id' => $data['employee_id'],
                         'name' => trim(implode(' ', array_filter([
-                            $data['first_name'], $data['middle_name'], $data['last_name'], $data['suffix'],
+                            $data['first_name'],
+                            $data['middle_name'],
+                            $data['last_name'],
+                            $data['suffix'],
                         ]))),
                         'email' => $data['email'],
                         'temporary_password' => $temporaryPassword,
@@ -363,7 +380,7 @@ class FacultyCsvImportController extends Controller
         }
         session()->put('faculty_csv_errors', array_values(array_filter(
             $preview['rows'] ?? [],
-            fn ($row) => empty($row['ready'])
+            fn($row) => empty($row['ready'])
         )));
         session()->forget('faculty_csv_preview');
 

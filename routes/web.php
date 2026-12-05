@@ -97,15 +97,20 @@ Route::get('/register/options', function () {
         'colleges' => \Illuminate\Support\Facades\Cache::remember(
             'colleges',
             3600,
-            fn () => \App\Models\College::query()->orderBy('college_name')->get([
-                'college_id', 'college_name', 'college_code',
+            fn() => \App\Models\College::query()->orderBy('college_name')->get([
+                'college_id',
+                'college_name',
+                'college_code',
             ])
         ),
         'departments' => \Illuminate\Support\Facades\Cache::remember(
             'departments',
             3600,
-            fn () => \App\Models\Departments::query()->orderBy('dept_name')->get([
-                'dept_id', 'dept_name', 'dept_code', 'dept_college_id',
+            fn() => \App\Models\Departments::query()->orderBy('dept_name')->get([
+                'dept_id',
+                'dept_name',
+                'dept_code',
+                'dept_college_id',
             ])
         ),
     ]);
@@ -113,8 +118,8 @@ Route::get('/register/options', function () {
 
 Route::get('/register', [RegistrationController::class, 'create'])->name('register');
 Route::post('/register', [RegistrationController::class, 'store'])
-     ->middleware('throttle:5,1')
-     ->name('register.store');
+    ->middleware('throttle:5,1')
+    ->name('register.store');
 
 Route::get('/faculty/education/{facultyId}', [FacultyEducationController::class, 'edit'])
     ->name('faculty.education.edit');
@@ -198,8 +203,6 @@ Route::prefix('admin')->middleware(['auth', 'role:system_admin', 'audit.activity
 
     Route::get('/faculty-import', [FacultyCsvImportController::class, 'index'])
         ->name('admin.faculty-import');
-    Route::get('/faculty-import/template', [FacultyCsvImportController::class, 'template'])
-        ->name('admin.faculty-import.template');
     Route::post('/faculty-import/preview', [FacultyCsvImportController::class, 'preview'])
         ->name('admin.faculty-import.preview');
     Route::post('/faculty-import/commit', [FacultyCsvImportController::class, 'commit'])
@@ -302,13 +305,13 @@ Route::prefix('admin')->middleware(['auth', 'role:system_admin', 'audit.activity
         $reviewYear = $academicYears->firstWhere('ay_id', $requestedReviewYear) ?? $activeYear;
         $reviewSemesters = $reviewYear
             ? \App\Models\Semester::query()->where('sem_ay_id', $reviewYear->ay_id)
-                ->orderBy('sem_start_date')->get()
+            ->orderBy('sem_start_date')->get()
             : collect();
         $semesters = \App\Models\Semester::query()
             ->when($activeYear, fn($q) => $q->where('sem_ay_id', $activeYear->ay_id))
             ->orderBy('sem_name')
             ->get();
-        
+
         $activeSemester = \App\Models\Semester::query()->where('sem_is_active', true)->first();
 
         $ayStart = $activeSemester && $activeSemester->sem_start_date
@@ -369,7 +372,6 @@ Route::prefix('admin')->middleware(['auth', 'role:system_admin', 'audit.activity
         ->name('admin.designations.update');
     Route::delete('/designations/{designation}', [\App\Http\Controllers\Admin\DesignationController::class, 'destroy'])
         ->name('admin.designations.destroy');
-
 });
 
 /*

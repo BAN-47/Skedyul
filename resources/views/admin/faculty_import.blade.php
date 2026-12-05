@@ -15,71 +15,180 @@
         @include('partials.admin_sidebar')
         <div class="app-main">
             @include('partials.admin_header', ['title' => 'Bulk Faculty Import'])
-            <main class="page-content space-y-4">
+            <main class="page-content space-y-5">
                 @if (session('success'))
-                    <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{{ session('success') }}</div>
+                    <div role="status"
+                        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+                        {{ session('success') }}</div>
                 @endif
+
                 @if ($errors->any())
-                    <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                        <div class="font-bold">Please review the import:</div>
-                        <ul class="mt-1 list-disc pl-5">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                    <div role="alert"
+                        class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                        <div class="font-bold">The CSV needs attention</div>
+                        <ul class="mt-1 list-disc pl-5">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <section
+                    class="overflow-hidden rounded-2xl bg-gradient-to-r from-slate-950 via-blue-950 to-blue-800 p-6 text-white shadow-sm sm:p-8">
+                    <div class="flex flex-wrap items-start justify-between gap-5">
+                        <div class="max-w-3xl">
+                            <div class="text-xs font-bold uppercase tracking-[0.18em] text-blue-200">Accounts &
+                                onboarding</div>
+                            <h1 class="mt-2 text-2xl font-bold sm:text-3xl">Bulk faculty import</h1>
+                            <p class="mt-2 text-sm leading-6 text-blue-100 sm:text-base">Create faculty accounts from an
+                                HR CSV, check each row before importing, and send each new faculty member their sign-in
+                                details.</p>
+                        </div>
+                        <div
+                            class="rounded-2xl border border-white/20 bg-white/10 p-4 text-sm text-blue-50 shadow-inner">
+                            <div class="font-semibold text-white">Simple, reviewed import</div>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <span class="rounded-full bg-white/10 px-3 py-1">1 · Upload</span>
+                                <span class="rounded-full bg-white/10 px-3 py-1">2 · Review</span>
+                                <span class="rounded-full bg-white/10 px-3 py-1">3 · Confirm</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                @if (app()->environment('production'))
+                    <div
+                        class="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                        <span class="font-bold">Production:</span>
+                        <span>Confirming an import creates real accounts and emails the temporary passwords to the
+                            addresses in the CSV.</span>
                     </div>
                 @endif
 
                 @if ($summary)
                     <section class="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
-                        <h2 class="text-base font-bold text-slate-900">Import complete</h2>
-                        @if ($summary['email_tracking_available'])
-                            <p class="mt-2 text-sm text-slate-600">Created {{ $summary['imported'] }} active faculty account{{ $summary['imported'] === 1 ? '' : 's' }}. Password emails submitted: {{ $summary['emails_sent'] }}; failed: {{ $summary['emails_failed'] }}. Skipped {{ $summary['skipped'] }} row{{ $summary['skipped'] === 1 ? '' : 's' }} with validation issues. The file name, row totals, and email results were recorded in Activity Logs.</p>
-                        @else
-                            <p class="mt-2 text-sm text-slate-600">Created {{ $summary['imported'] }} active faculty account{{ $summary['imported'] === 1 ? '' : 's' }}. Skipped {{ $summary['skipped'] }} row{{ $summary['skipped'] === 1 ? '' : 's' }}. Email status is unavailable for this earlier import.</p>
-                        @endif
-                        <a href="{{ route('admin.activity-logs', ['search' => 'faculty CSV']) }}" class="mt-2 inline-flex text-sm font-semibold text-blue-700 hover:underline">View faculty CSV import logs</a>
+                        <div class="flex flex-wrap items-start justify-between gap-4">
+                            <div>
+                                <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Import results
+                                </div>
+                                <h2 class="mt-1 text-lg font-bold text-slate-900">Import complete</h2>
+                                @if ($summary['email_tracking_available'])
+                                    <p class="mt-1 text-sm text-slate-600">Accounts were created. Email counts show
+                                        messages submitted to the mail service, not confirmation that each message
+                                        reached an inbox.</p>
+                                @else
+                                    <p class="mt-1 text-sm text-slate-600">This earlier import did not record email
+                                        status.</p>
+                                @endif
+                            </div>
+                            <a href="{{ route('admin.activity-logs', ['search' => 'faculty CSV']) }}"
+                                class="text-sm font-semibold text-blue-700 hover:underline">View import activity</a>
+                        </div>
+                        <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            <div class="rounded-xl bg-slate-50 p-4">
+                                <div class="text-xs font-semibold text-slate-500">Accounts created</div>
+                                <div class="mt-1 text-2xl font-bold text-slate-900">{{ $summary['imported'] }}</div>
+                            </div>
+                            @if ($summary['email_tracking_available'])
+                                <div class="rounded-xl bg-emerald-50 p-4">
+                                    <div class="text-xs font-semibold text-emerald-700">Emails submitted</div>
+                                    <div class="mt-1 text-2xl font-bold text-emerald-900">{{ $summary['emails_sent'] }}
+                                    </div>
+                                </div>
+                                <div class="rounded-xl bg-amber-50 p-4">
+                                    <div class="text-xs font-semibold text-amber-700">Email submission failed</div>
+                                    <div class="mt-1 text-2xl font-bold text-amber-900">{{ $summary['emails_failed'] }}
+                                    </div>
+                                </div>
+                            @endif
+                            <div class="rounded-xl bg-slate-50 p-4">
+                                <div class="text-xs font-semibold text-slate-500">Rows skipped</div>
+                                <div class="mt-1 text-2xl font-bold text-slate-900">{{ $summary['skipped'] }}</div>
+                            </div>
+                        </div>
                         @if ($summary['skipped'] > 0)
-                            <a href="{{ route('admin.faculty-import.errors') }}" class="mt-3 inline-flex rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100">Download skipped-row report</a>
+                            <a href="{{ route('admin.faculty-import.errors') }}"
+                                class="mt-4 inline-flex rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100">Download
+                                skipped-row report</a>
                         @endif
                         @if ($credentialsReady)
                             <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-                                @if ($summary['email_tracking_available'])
-                                    <div class="font-bold">Some password emails could not be submitted</div>
-                                    <p class="mt-1">Download the one-time fallback for those accounts and share it securely. The emails that succeeded do not appear in this file.</p>
-                                    <a href="{{ route('admin.faculty-import.credentials') }}" class="mt-3 inline-flex rounded-lg bg-amber-700 px-3 py-2 font-semibold text-white hover:bg-amber-800">Download failed-delivery passwords</a>
-                                @else
-                                    <div class="font-bold">One-time credentials from this earlier import</div>
-                                    <p class="mt-1">This older import predates automatic email delivery. Download the credentials once and share them securely.</p>
-                                    <a href="{{ route('admin.faculty-import.credentials') }}" class="mt-3 inline-flex rounded-lg bg-amber-700 px-3 py-2 font-semibold text-white hover:bg-amber-800">Download credential file</a>
-                                @endif
+                                <div class="font-bold">Some password emails could not be submitted</div>
+                                <p class="mt-1">The failed addresses and temporary passwords are available once. Store
+                                    the download securely and share each password only with its account owner.</p>
+                                <a href="{{ route('admin.faculty-import.credentials') }}"
+                                    class="mt-3 inline-flex rounded-lg bg-amber-700 px-3 py-2 font-semibold text-white hover:bg-amber-800">Download
+                                    failed-email credentials once</a>
                             </div>
                         @endif
                     </section>
                 @endif
 
-                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div class="flex flex-wrap items-start justify-between gap-3">
+                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div class="flex flex-wrap items-start justify-between gap-4">
                         <div>
-                            <h2 class="text-base font-bold text-slate-900">1. Prepare the HR file</h2>
-                            <p class="mt-1 max-w-3xl text-sm text-slate-600">Use one row per faculty member. Employee ID and email are checked against existing records to prevent duplicate accounts. Department codes must match Skedyul. After import, temporary passwords are emailed to each supplied address; Gmail, Outlook, and school email domains are accepted.</p>
+                            <div class="text-xs font-bold uppercase tracking-wider text-blue-700">CSV format</div>
+                            <h2 class="mt-1 text-lg font-bold text-slate-900">What to include</h2>
+                            <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Use one row per faculty member.
+                                Keep the column names shown below. Employee IDs and emails must be unique, and the
+                                department code must match Skedyul.</p>
                         </div>
-                        <a href="{{ route('admin.faculty-import.template') }}" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100">Download CSV template</a>
                     </div>
-                    <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <div class="rounded-xl bg-slate-50 p-3"><div class="text-xs font-bold text-slate-700">Required columns</div><p class="mt-1 text-xs text-slate-600">employee_id, first_name, last_name, email, phone_number, department_code, employment_type</p></div>
-                        <div class="rounded-xl bg-slate-50 p-3"><div class="text-xs font-bold text-slate-700">Philippine phone</div><p class="mt-1 text-xs text-slate-600">Must start with +63, e.g. +639171234567</p></div>
-                        <div class="rounded-xl bg-slate-50 p-3"><div class="text-xs font-bold text-slate-700">Employment type</div><p class="mt-1 text-xs text-slate-600">Use full_time or part_time</p></div>
-                        <div class="rounded-xl bg-slate-50 p-3"><div class="text-xs font-bold text-slate-700">File rules</div><p class="mt-1 text-xs text-slate-600">CSV UTF-8, maximum 2 MB and 1,000 rows. Do not include passwords.</p></div>
+                    <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                            <div class="text-xs font-bold uppercase tracking-wide text-slate-500">Required columns</div>
+                            <p class="mt-2 text-sm leading-5 text-slate-700">employee_id, first_name, last_name, email,
+                                phone_number, department_code, employment_type</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                            <div class="text-xs font-bold uppercase tracking-wide text-slate-500">Optional columns</div>
+                            <p class="mt-2 text-sm leading-5 text-slate-700">middle_name, suffix, rank</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                            <div class="text-xs font-bold uppercase tracking-wide text-slate-500">Phone & employment
+                            </div>
+                            <p class="mt-2 text-sm leading-5 text-slate-700">Use a +63 number and full_time or
+                                part_time.</p>
+                        </div>
+                        <div class="rounded-xl border border-blue-100 bg-blue-50 p-4">
+                            <div class="text-xs font-bold uppercase tracking-wide text-blue-700">Temporary passwords
+                            </div>
+                            <p class="mt-2 text-sm leading-5 text-blue-900">Do not put passwords in the CSV. Skedyul
+                                generates one after import and emails it beside the sign-in email.</p>
+                        </div>
                     </div>
                 </section>
 
-                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h2 class="text-base font-bold text-slate-900">2. Upload and preview</h2>
-                    <p class="mt-1 text-sm text-slate-600">The preview checks every row first. No account is created until you confirm the import.</p>
-                    <form method="POST" action="{{ route('admin.faculty-import.preview') }}" enctype="multipart/form-data" class="mt-4 flex flex-wrap items-end gap-3">
-                        @csrf
-                        <div class="min-w-[260px] flex-1">
-                            <label for="faculty-csv" class="mb-1 block text-xs font-semibold text-slate-700">HR faculty CSV</label>
-                            <input id="faculty-csv" name="faculty_csv" type="file" accept=".csv,text/csv" required class="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold">
+                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div class="flex items-start gap-3">
+                        <div
+                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-800">
+                            1</div>
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">Upload your HR CSV</h2>
+                            <p class="mt-1 text-sm text-slate-600">Check the file first. No account is created and no
+                                email is sent until you confirm the reviewed rows.</p>
                         </div>
-                        <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">Check CSV</button>
+                    </div>
+                    <form method="POST" action="{{ route('admin.faculty-import.preview') }}"
+                        enctype="multipart/form-data"
+                        class="mt-5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-4 sm:p-5">
+                        @csrf
+                        <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
+                            <div class="min-w-[260px] flex-1">
+                                <label for="faculty-csv" class="mb-2 block text-sm font-semibold text-slate-800">Choose
+                                    the HR faculty CSV</label>
+                                <input id="faculty-csv" name="faculty_csv" type="file" accept=".csv,text/csv"
+                                    required
+                                    class="block w-full rounded-lg border border-slate-300 bg-white text-sm text-slate-700 file:mr-4 file:border-0 file:bg-blue-50 file:px-4 file:py-3 file:text-sm file:font-semibold file:text-blue-800 hover:file:bg-blue-100">
+                                <p class="mt-2 text-xs text-slate-500">CSV UTF-8 · up to 2 MB · maximum 1,000 faculty
+                                    rows · do not include passwords</p>
+                            </div>
+                            <button type="submit"
+                                class="inline-flex items-center justify-center rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">Check
+                                CSV</button>
+                        </div>
                     </form>
                 </section>
 
@@ -88,46 +197,82 @@
                         $readyCount = collect($preview['rows'])->where('ready', true)->count();
                         $issueCount = count($preview['rows']) - $readyCount;
                     @endphp
-                    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                                <h2 class="text-base font-bold text-slate-900">3. Review rows</h2>
-                                <p class="mt-1 text-sm text-slate-600">{{ $readyCount }} ready · {{ $issueCount }} with issues. Only ready rows will be imported; rows with issues will be skipped.</p>
+                    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                        <div class="flex flex-wrap items-start justify-between gap-4">
+                            <div class="flex items-start gap-3">
+                                <div
+                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-800">
+                                    2</div>
+                                <div>
+                                    <h2 class="text-lg font-bold text-slate-900">Review and confirm</h2>
+                                    <p class="mt-1 text-sm text-slate-600">{{ $readyCount }} ready ·
+                                        {{ $issueCount }} with issues. Only ready rows will be imported; rows with
+                                        issues will be skipped.</p>
+                                    <p class="mt-1 text-sm text-blue-800">Temporary passwords are generated after
+                                        confirmation and sent to each row’s email address. They are not shown in this
+                                        preview.</p>
+                                </div>
                             </div>
-                            <div class="flex gap-2">
+                            <div class="flex flex-wrap gap-2">
                                 @if ($readyCount > 0)
-                                    <form method="POST" action="{{ route('admin.faculty-import.commit') }}" onsubmit="return confirm('Create {{ $readyCount }} active faculty account{{ $readyCount === 1 ? '' : 's' }}? Initial passwords will be available for one-time download after import.')">
+                                    <form method="POST" action="{{ route('admin.faculty-import.commit') }}"
+                                        onsubmit="return confirm('Create {{ $readyCount }} faculty account{{ $readyCount === 1 ? '' : 's' }} and email each temporary password to the address shown in the CSV?')">
                                         @csrf
                                         <input type="hidden" name="preview_id" value="{{ $preview['id'] }}">
-                                        <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Import {{ $readyCount }} ready row{{ $readyCount === 1 ? '' : 's' }}</button>
+                                        <button type="submit"
+                                            class="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">Import
+                                            & email {{ $readyCount }}
+                                            account{{ $readyCount === 1 ? '' : 's' }}</button>
                                     </form>
                                 @endif
                                 <form method="POST" action="{{ route('admin.faculty-import.cancel') }}">
                                     @csrf
-                                    <button type="submit" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Discard preview</button>
+                                    <button type="submit"
+                                        class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Discard
+                                        preview</button>
                                 </form>
                             </div>
                         </div>
 
-                        <div class="mt-4 max-h-[55vh] overflow-auto rounded-xl border border-slate-200">
-                            <table class="min-w-full text-left text-xs">
-                                <thead class="sticky top-0 bg-slate-100 text-slate-600">
-                                    <tr><th class="px-3 py-2">CSV row</th><th class="px-3 py-2">Employee ID</th><th class="px-3 py-2">Name</th><th class="px-3 py-2">Email</th><th class="px-3 py-2">Department</th><th class="px-3 py-2">Status / details</th></tr>
+                        <div class="mt-5 max-h-[55vh] overflow-auto rounded-xl border border-slate-200">
+                            <table class="min-w-full text-left text-sm">
+                                <thead
+                                    class="sticky top-0 z-10 bg-slate-100 text-xs uppercase tracking-wide text-slate-600">
+                                    <tr>
+                                        <th scope="col" class="whitespace-nowrap px-3 py-3">CSV row</th>
+                                        <th scope="col" class="whitespace-nowrap px-3 py-3">Employee ID</th>
+                                        <th scope="col" class="px-3 py-3">Faculty member</th>
+                                        <th scope="col" class="px-3 py-3">Sign-in email</th>
+                                        <th scope="col" class="px-3 py-3">Department</th>
+                                        <th scope="col" class="min-w-[240px] px-3 py-3">Import check</th>
+                                    </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     @foreach ($preview['rows'] as $row)
-                                        <tr class="{{ $row['ready'] ? '' : 'bg-red-50/70' }}">
-                                            <td class="whitespace-nowrap px-3 py-2">{{ $row['line'] }}</td>
-                                            <td class="whitespace-nowrap px-3 py-2 font-medium">{{ $row['data']['employee_id'] }}</td>
-                                            <td class="whitespace-nowrap px-3 py-2">{{ trim($row['data']['first_name'].' '.$row['data']['middle_name'].' '.$row['data']['last_name'].' '.$row['data']['suffix']) }}</td>
-                                            <td class="whitespace-nowrap px-3 py-2">{{ $row['data']['email'] }}</td>
-                                            <td class="whitespace-nowrap px-3 py-2">{{ $row['data']['department_code'] }}</td>
-                                            <td class="min-w-[260px] px-3 py-2">
+                                        <tr class="{{ $row['ready'] ? 'hover:bg-slate-50' : 'bg-red-50/70' }}">
+                                            <td class="whitespace-nowrap px-3 py-3 text-slate-500">{{ $row['line'] }}
+                                            </td>
+                                            <td class="whitespace-nowrap px-3 py-3 font-medium text-slate-800">
+                                                {{ $row['data']['employee_id'] }}</td>
+                                            <td class="px-3 py-3">
+                                                {{ trim($row['data']['first_name'] . ' ' . $row['data']['middle_name'] . ' ' . $row['data']['last_name'] . ' ' . $row['data']['suffix']) }}
+                                            </td>
+                                            <td class="px-3 py-3 text-blue-800">{{ $row['data']['email'] }}</td>
+                                            <td class="px-3 py-3">{{ $row['data']['department_code'] }}</td>
+                                            <td class="px-3 py-3">
                                                 @if ($row['ready'])
-                                                    <span class="font-semibold text-emerald-700">Ready to import</span>
+                                                    <span
+                                                        class="inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">Ready
+                                                        to import</span>
                                                 @else
-                                                    <span class="font-semibold text-red-700">Skipped</span>
-                                                    <ul class="mt-1 list-disc pl-4 text-red-700">@foreach ($row['errors'] as $error)<li>{{ $error }}</li>@endforeach</ul>
+                                                    <span
+                                                        class="inline-flex rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800">Needs
+                                                        correction</span>
+                                                    <ul class="mt-2 list-disc pl-4 text-xs leading-5 text-red-700">
+                                                        @foreach ($row['errors'] as $error)
+                                                            <li>{{ $error }}</li>
+                                                        @endforeach
+                                                    </ul>
                                                 @endif
                                             </td>
                                         </tr>
