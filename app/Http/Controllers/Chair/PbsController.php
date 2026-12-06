@@ -549,6 +549,7 @@ class PbsController extends Controller
         $data = $request->validate([
             'sec_id'            => 'required|uuid|exists:section,sec_id',
             'sec_no_of_student' => 'required|integer|min:0|max:500',
+            'academic_year_id'  => 'nullable|uuid|exists:academic_year,ay_id',
         ]);
 
         $collegeId = $this->chairCollegeId();
@@ -565,8 +566,48 @@ class PbsController extends Controller
             ], 403);
         }
 
-        $section->sec_no_of_student = $data['sec_no_of_student'];
-        $section->save();
+        DB::transaction(function () use ($section, $data): void {
+            $section->sec_no_of_student = $data['sec_no_of_student'];
+            $section->save();
+
+            // PBS reads the selected year's student count from this table.
+            // Keep it in sync or the old value (often 0) returns after reload.
+            if (!Schema::hasTable('section_academic_year')) {
+                return;
+            }
+
+            $academicYearId = $data['academic_year_id']
+                ?? DB::table('academic_year')->where('ay_is_active', true)->value('ay_id');
+            if (!$academicYearId) {
+                return;
+            }
+
+            $detailQuery = DB::table('section_academic_year')
+                ->where('say_sec_id', $section->sec_id)
+                ->where('say_ay_id', $academicYearId);
+            if ($detailQuery->exists()) {
+                $detailQuery->update([
+                    'say_no_of_student' => $data['sec_no_of_student'],
+                    'updated_at' => now(),
+                ]);
+                return;
+            }
+
+            DB::table('section_academic_year')->insert([
+                'say_id' => (string) \Illuminate\Support\Str::uuid(),
+                'say_sec_id' => $section->sec_id,
+                'say_ay_id' => $academicYearId,
+                'say_dept_id' => $section->sec_dept_id,
+                'say_sec_name' => $section->sec_name,
+                'say_year_level' => $section->sec_year_level,
+                'say_no_of_student' => $data['sec_no_of_student'],
+                'say_max_capacity' => $section->sec_max_capacity,
+                'say_status' => $section->sec_status ?? 'active',
+                'say_is_evening' => (bool) $section->sec_is_evening,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
 
         return response()->json([
             'success' => true,

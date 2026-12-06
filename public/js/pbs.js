@@ -1325,6 +1325,8 @@ async function saveSectionCount() {
             body: JSON.stringify({
                 sec_id: sectionId,
                 sec_no_of_student: count,
+                academic_year_id:
+                    document.getElementById("filter-academic-year")?.value || null,
             }),
         });
         const data = await res.json().catch(() => ({}));

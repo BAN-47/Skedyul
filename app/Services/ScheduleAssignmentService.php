@@ -942,8 +942,11 @@ class ScheduleAssignmentService
     public static function courseUnits(?Course $course): float
     {
         if (!$course) return 0.0;
-        // Units come from the course record, including OJT. The OJT meeting's
-        // scheduled duration is calculated separately from its timetable times.
+        // This system's shared On-the-Job Training course is worth 9 credit
+        // units. Its scheduled meeting duration is still calculated from its
+        // timetable times, so 9 units does not turn a 5-hour meeting into 9 hours.
+        if (self::isOjt($course)) return 9.0;
+
         return (float) ($course->course_units ?? 0);
     }
 

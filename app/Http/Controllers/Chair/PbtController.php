@@ -421,7 +421,7 @@ class PbtController extends Controller
             ->unique(fn ($load) => ScheduleAssignmentService::isOjt($load->subject)
                 ? 'ojt:' . $load->sl_course_id
                 : 'load:' . $load->sl_id)
-            ->sum(fn ($load) => (float) ($load->subject?->course_units ?? 0));
+            ->sum(fn ($load) => ScheduleAssignmentService::courseUnits($load->subject));
 
         $hoursForLoads = fn ($loads) => ScheduleAssignmentService::scheduledHoursForLoads($loads);
         $hoursPerWeek = $hoursForLoads($loads);
