@@ -500,6 +500,7 @@ class ScheduleAssignmentService
                 }
 
                 $course = Course::findOrFail($data['subj_id']);
+                $isOjt = self::isOjt($course);
                 $scheduleShift = $data['shift'] ?? $schedule->sch_shift ?? 'day';
                 $sectionIsEvening = !empty($data['sec_id'])
                     && (bool) Section::whereKey($data['sec_id'])->value('sec_is_evening');

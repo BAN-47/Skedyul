@@ -1064,7 +1064,6 @@ function submitEdit() {
         end_time: document.getElementById("edit-end").value,
         shift: getShiftValue(),
         description: document.getElementById("edit-description").value,
-        _method: "PUT",
     };
 
     if (!payload.fac_id) {
@@ -1093,7 +1092,7 @@ function submitEdit() {
     setButtonLoading(btn, true, "Saving changes...");
 
     fetch(`/chair/pbt/${id}`, {
-        method: "POST",
+        method: "PUT",
         headers: {
             "Content-Type": "application/json",
             "X-CSRF-TOKEN": csrfToken(),
