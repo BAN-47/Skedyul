@@ -415,19 +415,15 @@ class PbtController extends Controller
         $shiftForLoad = fn($load) => ScheduleAssignmentService::workloadShiftForLoad($load);
         $loads = $allLoads->filter(fn($load) => $shiftForLoad($load) === $shift)->values();
 
-        // Academic credit units and scheduled weekly contact hours are
-        // different totals. Units come from each distinct Study Load course.
-        $units = $loads->sum(fn($load) => (float) ($load->subject?->course_units ?? 0));
+        // OJT is one shared course even though it has one Study Load per section.
+        // Count its units once, while regular courses stay separate per section.
+        $units = $loads
+            ->unique(fn ($load) => ScheduleAssignmentService::isOjt($load->subject)
+                ? 'ojt:' . $load->sl_course_id
+                : 'load:' . $load->sl_id)
+            ->sum(fn ($load) => (float) ($load->subject?->course_units ?? 0));
 
-        $hoursForLoads = function ($loads) {
-            return $loads->sum(function ($load) {
-                return $load->schedules->where('sch_is_active', true)->sum(function ($schedule) {
-                    $start = \Illuminate\Support\Carbon::parse($schedule->sch_start_time);
-                    $end = \Illuminate\Support\Carbon::parse($schedule->sch_end_time);
-                    return $start->diffInMinutes($end) / 60;
-                });
-            });
-        };
+        $hoursForLoads = fn ($loads) => ScheduleAssignmentService::scheduledHoursForLoads($loads);
         $hoursPerWeek = $hoursForLoads($loads);
         $totalHoursPerWeek = $faculty->fac_employment_type === 'part_time'
             ? $hoursForLoads($allLoads)

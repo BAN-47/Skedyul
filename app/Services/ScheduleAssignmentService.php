@@ -890,11 +890,27 @@ class ScheduleAssignmentService
     public static function scheduledHoursForLoads(iterable $loads): float
     {
         $totalMinutes = 0;
+        $countedOjtMeetings = [];
 
         foreach ($loads as $load) {
             foreach ($load->schedules ?? [] as $schedule) {
                 if (!$schedule->sch_is_active) {
                     continue;
+                }
+
+                if (self::isOjt($load->subject)) {
+                    // Shared OJT is stored once for each section. Count a matching
+                    // day and time only once toward the faculty's weekly workload.
+                    $meetingKey = implode('|', [
+                        $load->sl_course_id,
+                        $schedule->sch_day,
+                        $schedule->sch_start_time,
+                        $schedule->sch_end_time,
+                    ]);
+                    if (isset($countedOjtMeetings[$meetingKey])) {
+                        continue;
+                    }
+                    $countedOjtMeetings[$meetingKey] = true;
                 }
 
                 $start = \Illuminate\Support\Carbon::parse($schedule->sch_start_time);
@@ -1029,7 +1045,7 @@ class ScheduleAssignmentService
             return;
         }
 
-        $loads = Study_Load::with(['schedules', 'section'])
+        $loads = Study_Load::with(['schedules', 'section', 'subject'])
             ->where('sl_fac_id', $facultyId)
             ->where('sl_sem_id', $semesterId)
             ->get();
