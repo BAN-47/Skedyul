@@ -942,7 +942,9 @@ class ScheduleAssignmentService
     public static function courseUnits(?Course $course): float
     {
         if (!$course) return 0.0;
-        return self::isOjt($course) ? 5.0 : (float) ($course->course_units ?? 0);
+        // Units come from the course record, including OJT. The OJT meeting's
+        // scheduled duration is calculated separately from its timetable times.
+        return (float) ($course->course_units ?? 0);
     }
 
     private function facultyAccountIsActive(string $facultyId): bool
