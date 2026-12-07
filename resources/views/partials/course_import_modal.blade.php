@@ -28,6 +28,11 @@
             {{ $programs->firstWhere('dept_id', $selectedProgramId)?->dept_name ?? 'Choose a program first' }}
         </div>
 
+        <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+            <strong>For linking a course from another department or college:</strong>
+            enter the same course code and descriptive title as the owner course. Punctuation must match too, including commas. Units, lecture, and lab values must also match. If the course details differ, it will be added as a separate course instead of linked.
+        </div>
+
         <label class="mt-5 block text-sm font-semibold text-slate-700">
             CSV or XLSX file
             <input type="file" name="course_file" accept=".csv,.xlsx" required
@@ -83,6 +88,10 @@
                 <div class="rounded-xl bg-white p-3"><div class="text-xs font-semibold uppercase text-slate-500">Links to other departments</div><div class="mt-1 text-xl font-bold text-blue-700">{{ $courseImportPreview['counts']['linked'] ?? 0 }}</div></div>
                 <div class="rounded-xl bg-white p-3"><div class="text-xs font-semibold uppercase text-slate-500">Already listed</div><div class="mt-1 text-xl font-bold text-amber-700">{{ $courseImportPreview['counts']['duplicates'] ?? 0 }}</div></div>
                 <div class="rounded-xl bg-white p-3"><div class="text-xs font-semibold uppercase text-slate-500">Needs correction</div><div class="mt-1 text-xl font-bold text-rose-700">{{ $courseImportPreview['counts']['invalid'] ?? 0 }}</div></div>
+            </div>
+
+            <div class="border-b border-blue-100 bg-blue-50 px-5 py-3 text-sm leading-6 text-blue-900">
+                To link an existing course from another department or college, its course code, descriptive title, and punctuation (including commas) must match the owner course. Units, lecture, and lab values must match as well. Different course details are imported as a separate course.
             </div>
 
             <div class="min-h-0 flex-1 overflow-auto">

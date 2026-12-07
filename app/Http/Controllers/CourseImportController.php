@@ -561,7 +561,16 @@ class CourseImportController extends Controller
                             $referenceKeys[$this->referenceKey($course->course_id, $data['year_level'], $data['semester'])] = true;
                         }
                     } else {
-                        $errors[] = 'This course code already exists in another department. Add the exact owner college and department codes to link it safely.';
+                        if ($matching->isEmpty()) {
+                            // A code reused for a different subject is not a shared-course
+                            // match. Keep it owned by the selected department instead of
+                            // forcing the user to link it to an unrelated title.
+                            $operation = 'create_course';
+                            $status = 'ready';
+                            $message = 'The code exists elsewhere, but the course details differ. It will be added as a separate course for the selected department.';
+                        } else {
+                            $errors[] = 'More than one matching course exists in other departments. Add the exact owner college and department codes to choose which one to link.';
+                        }
                     }
                 } else {
                     $operation = 'create_course';
