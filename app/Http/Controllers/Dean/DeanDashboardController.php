@@ -61,9 +61,7 @@ class DeanDashboardController extends Controller
 
         $facultyLoads = $faculty->map(function ($member) use ($studyLoadsByFaculty) {
             $loads = $studyLoadsByFaculty->get($member->fac_id, collect());
-            $shiftForLoad = fn ($load) => $load->section?->sec_is_evening
-                ? 'evening'
-                : ($load->sl_shift ?? 'day');
+            $shiftForLoad = fn ($load) => \App\Services\ScheduleAssignmentService::workloadShiftForLoad($load);
             $dayLoads = $loads->filter(fn ($load) => $shiftForLoad($load) === 'day');
             $eveningLoads = $loads->filter(fn ($load) => $shiftForLoad($load) === 'evening');
             $dayHours = \App\Services\ScheduleAssignmentService::scheduledHoursForLoads($dayLoads);
@@ -114,7 +112,7 @@ class DeanDashboardController extends Controller
             ->whereIn('wlo_fac_id', $facultyIdsForOverrides)
             ->whereIn('wlo_load_id', $activeStudyLoadIds);
 
-        $workloadOverrides = $semester
+        $activeWorkloadOverrides = $semester
             ? $workloadOverrideQuery->orderByDesc('created_at')->get()
                 ->filter(function ($override) use ($facultyLoadsById) {
                     $facultyLoad = $facultyLoadsById->get((string) $override->wlo_fac_id);
@@ -130,10 +128,10 @@ class DeanDashboardController extends Controller
                     $shift = strtolower((string) $override->wlo_shift) === 'evening' ? 'evening' : 'day';
                     return $facultyLoad[$shift . '_hours'] > $facultyLoad[$shift . '_max_hours'];
                 })
-                ->take(10)
                 ->values()
             : collect();
-        $workloadOverrideCount = $workloadOverrides->count();
+        $workloadOverrideCount = $activeWorkloadOverrides->count();
+        $workloadOverrides = $activeWorkloadOverrides->take(10)->values();
 
         // Hour totals per faculty, used by the override cards to open the timetable modal.
         $overrideFacultyHours = $workloadOverrides->mapWithKeys(function ($override) use ($facultyLoadsById) {

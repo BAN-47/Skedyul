@@ -145,18 +145,11 @@
           <div class="stat-sub">of {{ $totalSections }} department sections</div>
         </div>
         <div class="stat-card">
-          <div class="stat-card-bar bg-red-600"></div>
-          <div class="stat-icon icon-red" aria-hidden="true"><i class="ti ti-alert-triangle"></i></div>
-          <div class="stat-label">Faculty at Max Load</div>
-          <div class="stat-value">{{ $facultyAtMaxLoadCount }}</div>
-          <div class="stat-sub">{{ $facultyAtMaxLoadCount === 1 ? 'faculty member' : 'faculty members' }} at their weekly teaching-hour cap</div>
-        </div>
-        <div class="stat-card">
           <div class="stat-card-bar bg-rose-600"></div>
           <div class="stat-icon icon-red" aria-hidden="true"><i class="ti ti-file-alert"></i></div>
           <div class="stat-label">Workload Overrides</div>
           <div class="stat-value">{{ $workloadOverrideCount }}</div>
-          <div class="stat-sub">Recorded this semester with required reasons</div>
+          <div class="stat-sub">Current approved exceptions still above workload limits</div>
         </div>
         <div class="stat-card">
           <div class="stat-card-bar bg-cyan-600"></div>

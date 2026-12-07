@@ -78,11 +78,10 @@ class ChairController extends Controller
         // ---------- LEADERS & LOAD ANALYTICS ----------
         $facultyLoad = $faculty->map(function ($f) use ($studyLoadsByFaculty, $workloadOverridesByFaculty) {
             $allLoads = $studyLoadsByFaculty->get($f->fac_id, collect());
-            $facultyOverrides = $workloadOverridesByFaculty->get($f->fac_id, collect());
 
             $shifts = collect(['day', 'evening'])->mapWithKeys(function ($shift) use ($f, $allLoads) {
                 $loads = $allLoads->filter(fn ($load) =>
-                    ($load->section?->sec_is_evening ? 'evening' : ($load->sl_shift ?? 'day')) === $shift
+                    \App\Services\ScheduleAssignmentService::workloadShiftForLoad($load) === $shift
                 );
                 $maxHours = \App\Services\ScheduleAssignmentService::facultyMaxHours($f, $shift);
                 $shiftHours = \App\Services\ScheduleAssignmentService::scheduledHoursForLoads($loads);
@@ -110,6 +109,24 @@ class ChairController extends Controller
                     'status' => $status,
                 ]];
             });
+
+            // Count only overrides that still apply to an active schedule and
+            // whose current workload remains above the approved cap.
+            $facultyOverrides = $workloadOverridesByFaculty->get($f->fac_id, collect())
+                ->filter(function (WorkloadOverride $override) use ($allLoads, $f, $shifts) {
+                    $load = $allLoads->first(fn ($candidate) => (string) $candidate->sl_id === (string) $override->wlo_load_id);
+                    if (!$load || !$load->schedules->contains(fn ($schedule) => (bool) $schedule->sch_is_active)) {
+                        return false;
+                    }
+
+                    if ($f->fac_employment_type === 'part_time') {
+                        $currentHours = max($shifts['day']['limit_hours'], $shifts['evening']['limit_hours']);
+                        return $currentHours > (float) $override->wlo_cap_hours;
+                    }
+
+                    $shift = strtolower((string) $override->wlo_shift) === 'evening' ? 'evening' : 'day';
+                    return $shifts[$shift]['hours'] > $shifts[$shift]['max_hours'];
+                });
 
             return [
                 'fac_id' => $f->fac_id,
@@ -281,15 +298,6 @@ class ChairController extends Controller
             ->get();
 
         $unreadCount    = $notifications->where('notif_is_read', false)->count();
-        $facultyAtMaxLoadCount = $facultyLoad
-            ->filter(fn ($load) =>
-                $load['day']['limit_hours'] >= $load['day']['max_hours']
-                || (
-                    $load['employment'] !== 'part_time'
-                    && $load['evening']['limit_hours'] >= $load['evening']['max_hours']
-                )
-            )
-            ->count();
         $workloadOverrideCount = $facultyLoad->sum('workload_override_count');
 
         $recentActivity = Audit_Log::where('al_usr_id', $user->usr_id)
@@ -314,7 +322,6 @@ class ChairController extends Controller
             'topFacultySchedules',
             'notifications',
             'unreadCount',
-            'facultyAtMaxLoadCount',
             'workloadOverrideCount',
             'recentActivity'
         ));
