@@ -223,7 +223,10 @@ class ChairSubjectController extends Controller
             ->firstOrFail();
 
         $validated = $request->validate([
-            'subj_code' => ['required', 'string', 'max:50', Rule::unique('course', 'course_code')],
+            'subj_code' => [
+                'required', 'string', 'max:50',
+                Rule::unique('course', 'course_code')->where('course_dept_id', $programId),
+            ],
             'subj_name' => ['required', 'string', 'max:255'],
             'subj_units' => ['required', 'numeric', 'min:0'],
             'subj_lecture_units' => ['required', 'numeric', 'min:0', 'max:12'],
@@ -273,7 +276,9 @@ class ChairSubjectController extends Controller
                 'required',
                 'string',
                 'max:50',
-                Rule::unique('course', 'course_code')->ignore($subject->course_id, 'course_id'),
+                Rule::unique('course', 'course_code')
+                    ->where('course_dept_id', $request->input('program_id'))
+                    ->ignore($subject->course_id, 'course_id'),
             ],
             'course_name' => ['required', 'string', 'max:255'],
             'course_units' => ['required', 'numeric', 'min:0'],

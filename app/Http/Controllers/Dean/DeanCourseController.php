@@ -128,7 +128,10 @@ class DeanCourseController extends Controller
 
         $data = $request->validate([
             'course_dept_id'     => ['required', 'uuid', Rule::exists('department', 'dept_id')->where('dept_college_id', $collegeId)],
-            'course_code'        => ['required', 'string', 'max:50', Rule::unique('course', 'course_code')],
+            'course_code'        => [
+                'required', 'string', 'max:50',
+                Rule::unique('course', 'course_code')->where('course_dept_id', $request->input('course_dept_id')),
+            ],
             'course_name'        => ['required', 'string', 'max:255'],
             'course_units'       => ['required', 'numeric', 'min:0'],
             'lecture_units'      => ['required', 'numeric', 'min:0', 'max:12'],
@@ -251,7 +254,9 @@ class DeanCourseController extends Controller
                 'required',
                 'string',
                 'max:50',
-                Rule::unique('course', 'course_code')->ignore($courseRecord->course_id, 'course_id'),
+                Rule::unique('course', 'course_code')
+                    ->where('course_dept_id', $request->input('program_id'))
+                    ->ignore($courseRecord->course_id, 'course_id'),
             ],
             'course_name' => ['required', 'string', 'max:255'],
             'course_units' => ['required', 'numeric', 'min:0'],
