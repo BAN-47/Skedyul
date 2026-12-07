@@ -481,7 +481,7 @@
                                     <label class="text-sm font-medium">Rank / Title<select name="fac_rank"
                                             class="field-input mt-1">
                                             <option value="">Select rank</option>
-                                            @foreach (['Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
+                                            @foreach (['Instructor', 'Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
                                                 <option value="{{ $rank }}" @selected(old('_faculty_form') === 'edit' && old('fac_rank') === $rank)>
                                                     {{ $rank }}</option>
                                             @endforeach
@@ -605,7 +605,7 @@
                                 <label class="text-sm font-medium">Employee ID <span class="text-red-500">*</span><input name="usr_employee_id" value="{{ old('_faculty_form') === 'add' ? old('usr_employee_id') : '' }}" required maxlength="255" class="field-input mt-1"></label>
                                 <label class="text-sm font-medium">Rank / Title <span class="text-red-500">*</span><select name="usr_rank_title" required class="field-input mt-1">
                                         <option value="">Select rank</option>
-@foreach (['Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
+@foreach (['Instructor', 'Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
 <option value="{{ $rank }}">{{ $rank }}</option>
  @endforeach
                                         </select></label>

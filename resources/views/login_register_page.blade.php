@@ -368,7 +368,7 @@
             <div>
               <label class="mb-1 block text-[10px] font-bold uppercase text-slate-700">Rank / Title <span class="text-red-500" aria-hidden="true">*</span></label>
               <select name="usr_rank_title" required class="w-full rounded-md border border-slate-200 bg-white px-2.5 py-2 text-xs">
-                <option value="">Select rank</option>@foreach(['Instructor I','Instructor II','Instructor III','Assistant Professor I','Assistant Professor II','Assistant Professor III','Assistant Professor IV','Associate Professor I','Associate Professor II','Associate Professor III','Associate Professor IV','Associate Professor V','Professor I','Professor II','Professor III','Professor IV','Professor V','Professor IV','University Professor'] as $value)<option value="{{ $value }}" @selected(old('usr_rank_title')===$value)>{{ $value }}</option>@endforeach
+                <option value="">Select rank</option>@foreach(['Instructor','Instructor I','Instructor II','Instructor III','Assistant Professor I','Assistant Professor II','Assistant Professor III','Assistant Professor IV','Associate Professor I','Associate Professor II','Associate Professor III','Associate Professor IV','Associate Professor V','Professor I','Professor II','Professor III','Professor IV','Professor V','Professor IV','University Professor'] as $value)<option value="{{ $value }}" @selected(old('usr_rank_title')===$value)>{{ $value }}</option>@endforeach
               </select>
             </div>
 

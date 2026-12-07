@@ -11,7 +11,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Throwable;
 
@@ -71,30 +73,83 @@ class CourseImportController extends Controller
 
     public function preview(Request $request): RedirectResponse
     {
+        $diagnosticId = (string) Str::uuid();
+        Log::info('Course import preview request received.', [
+            'diagnostic_id' => $diagnosticId,
+            'user_id' => Auth::id(),
+            'role' => Auth::user()?->usr_role,
+            'path' => $request->path(),
+            'ip' => $request->ip(),
+        ]);
         session()->forget('course_import_preview');
 
-        $request->validate([
-            'program_id' => ['required', 'uuid', 'exists:department,dept_id'],
-            'course_file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:10240'],
-        ]);
+        try {
+            $request->validate([
+                'program_id' => ['required', 'uuid', 'exists:department,dept_id'],
+                'course_file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:10240'],
+            ]);
+        } catch (ValidationException $exception) {
+            Log::warning('Course import preview validation failed.', [
+                'diagnostic_id' => $diagnosticId,
+                'user_id' => Auth::id(),
+                'errors' => $exception->errors(),
+            ]);
+
+            return back()->withErrors($exception->errors())->withInput($request->except('course_file'));
+        }
 
         $targetDepartment = $this->authorizedTargetDepartment($request->input('program_id'));
 
         try {
             $inputRows = $this->readRows($request->file('course_file')->getRealPath(), $request->file('course_file')->getClientOriginalExtension());
         } catch (\InvalidArgumentException $exception) {
+            Log::warning('Course import preview file was rejected.', [
+                'diagnostic_id' => $diagnosticId,
+                'user_id' => Auth::id(),
+                'program_id' => $targetDepartment->dept_id,
+                'file_name' => $request->file('course_file')->getClientOriginalName(),
+                'file_size' => $request->file('course_file')->getSize(),
+                'reason' => $exception->getMessage(),
+            ]);
+
             return back()->withErrors(['course_file' => $exception->getMessage()]);
         } catch (Throwable $exception) {
-            report($exception);
+            Log::error('Course import preview file read failed.', [
+                'diagnostic_id' => $diagnosticId,
+                'user_id' => Auth::id(),
+                'program_id' => $targetDepartment->dept_id,
+                'file_name' => $request->file('course_file')->getClientOriginalName(),
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
 
-            return back()->withErrors(['course_file' => 'The file could not be read. Please use the course import template and try again.']);
+            return back()->withErrors(['course_file' => "The file could not be read. Reference: {$diagnosticId}. Check the Laravel Cloud application log for details."]);
         }
 
         if (!$inputRows) {
+            Log::warning('Course import preview had no data rows.', [
+                'diagnostic_id' => $diagnosticId,
+                'user_id' => Auth::id(),
+                'program_id' => $targetDepartment->dept_id,
+            ]);
+
             return back()->withErrors(['course_file' => 'The file has a header row but no course records.']);
         }
 
-        $previewRows = $this->classifyRows($inputRows, $targetDepartment);
+        try {
+            $previewRows = $this->classifyRows($inputRows, $targetDepartment);
+        } catch (Throwable $exception) {
+            Log::error('Course import preview classification failed.', [
+                'diagnostic_id' => $diagnosticId,
+                'user_id' => Auth::id(),
+                'program_id' => $targetDepartment->dept_id,
+                'rows' => count($inputRows),
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return back()->withErrors(['course_file' => "The course rows could not be checked. Reference: {$diagnosticId}. Check the Laravel Cloud application log for details."]);
+        }
         $preview = [
             'id' => (string) Str::uuid(),
             'user_id' => (string) Auth::id(),
@@ -113,6 +168,13 @@ class CourseImportController extends Controller
         ];
 
         session()->put('course_import_preview', $preview);
+        Log::info('Course import preview generated.', [
+            'diagnostic_id' => $diagnosticId,
+            'user_id' => Auth::id(),
+            'program_id' => $targetDepartment->dept_id,
+            'row_count' => count($previewRows),
+            'counts' => $preview['counts'],
+        ]);
 
         return $this->returnToCourses($targetDepartment)->with('course_import_preview_ready', true);
     }
