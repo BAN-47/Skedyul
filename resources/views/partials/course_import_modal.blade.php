@@ -8,13 +8,13 @@
 @endphp
 
 <div id="dean-course-import-modal"
-    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4"
+    class="fixed inset-0 z-50 {{ $errors->has('course_file') || $errors->has('program_id') ? 'flex' : 'hidden' }} items-center justify-center bg-slate-950/50 p-4"
     role="dialog" aria-modal="true" aria-labelledby="dean-course-import-title"
     onclick="if(event.target===this)closeCourseImportModal()">
     <form method="POST" action="{{ route($courseImportRouteNames['preview']) }}" enctype="multipart/form-data"
         class="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl" onclick="event.stopPropagation()">
         @csrf
-        <input type="hidden" name="program_id" id="course-import-program-id" value="{{ $selectedProgramId }}">
+        <input type="hidden" name="program_id" id="course-import-program-id" value="{{ old('program_id', $selectedProgramId) }}">
         <div class="flex items-start justify-between gap-4">
             <div>
                 <h2 id="dean-course-import-title" class="text-xl font-bold text-slate-900">Import courses</h2>
@@ -33,6 +33,9 @@
             <input type="file" name="course_file" accept=".csv,.xlsx" required
                 class="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-semibold file:text-blue-700">
         </label>
+        @foreach (array_merge($errors->get('course_file'), $errors->get('program_id')) as $courseImportError)
+            <p class="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ $courseImportError }}</p>
+        @endforeach
         <p class="mt-2 text-xs text-slate-500">Maximum file size: 10 MB. Maximum rows: 1,000 courses.</p>
 
         <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
