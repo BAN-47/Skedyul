@@ -9,6 +9,7 @@ use App\Models\Departments;
 use App\Services\CourseDeletionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 
 class DeanCourseController extends Controller
@@ -90,14 +91,17 @@ class DeanCourseController extends Controller
             });
         }
 
-        $courseImportPreview = session('course_import_preview');
+        $previewId = (string) $request->query('course_import_preview', '');
+        $courseImportPreview = $previewId !== ''
+            ? Cache::store('database')->get('course_import_preview:' . $previewId)
+            : null;
         if (
             !is_array($courseImportPreview)
+            || (string) ($courseImportPreview['id'] ?? '') !== $previewId
             || (string) ($courseImportPreview['user_id'] ?? '') !== (string) Auth::id()
             || (string) ($courseImportPreview['college_id'] ?? '') !== (string) $collegeId
             || now()->timestamp - (int) ($courseImportPreview['created_at'] ?? 0) > 1800
         ) {
-            session()->forget('course_import_preview');
             $courseImportPreview = null;
         }
 

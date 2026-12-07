@@ -10,6 +10,7 @@ use App\Models\Departments;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -54,11 +55,24 @@ class CourseImportController extends Controller
             ->firstOrFail();
     }
 
-    private function returnToCourses(Departments $department): RedirectResponse
+    private function previewCacheKey(string $previewId): string
     {
+        return 'course_import_preview:' . $previewId;
+    }
+
+    private function returnToCourses(Departments $department, ?string $previewId = null): RedirectResponse
+    {
+        $parameters = [];
+        if (strtolower((string) (Auth::user()?->usr_role ?? '')) !== 'department_chair') {
+            $parameters['program_id'] = $department->dept_id;
+        }
+        if ($previewId) {
+            $parameters['course_import_preview'] = $previewId;
+        }
+
         return strtolower((string) (Auth::user()?->usr_role ?? '')) === 'department_chair'
-            ? redirect()->route('chair.subjects')
-            : redirect()->route('dean.courses', ['program_id' => $department->dept_id]);
+            ? redirect()->route('chair.subjects', $parameters)
+            : redirect()->route('dean.courses', $parameters);
     }
 
     public function template(string $format)
@@ -81,8 +95,6 @@ class CourseImportController extends Controller
             'path' => $request->path(),
             'ip' => $request->ip(),
         ]);
-        session()->forget('course_import_preview');
-
         try {
             $request->validate([
                 'program_id' => ['required', 'uuid', 'exists:department,dept_id'],
@@ -167,7 +179,19 @@ class CourseImportController extends Controller
             ],
         ];
 
-        session()->put('course_import_preview', $preview);
+        try {
+            Cache::store('database')->put($this->previewCacheKey($preview['id']), $preview, now()->addMinutes(30));
+        } catch (Throwable $exception) {
+            Log::error('Course import preview could not be saved to shared cache.', [
+                'diagnostic_id' => $diagnosticId,
+                'user_id' => Auth::id(),
+                'program_id' => $targetDepartment->dept_id,
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return back()->withErrors(['course_file' => "The preview could not be saved. Reference: {$diagnosticId}. Check that the production cache table is migrated, then try again."])->withInput($request->except('course_file'));
+        }
         Log::info('Course import preview generated.', [
             'diagnostic_id' => $diagnosticId,
             'user_id' => Auth::id(),
@@ -176,15 +200,16 @@ class CourseImportController extends Controller
             'counts' => $preview['counts'],
         ]);
 
-        return $this->returnToCourses($targetDepartment)->with('course_import_preview_ready', true);
+        return $this->returnToCourses($targetDepartment, $preview['id'])->with('course_import_preview_ready', true);
     }
 
     public function commit(Request $request): RedirectResponse
     {
         $request->validate(['preview_id' => ['required', 'uuid']]);
-        $preview = session('course_import_preview');
+        $previewId = (string) $request->input('preview_id');
+        $preview = Cache::store('database')->get($this->previewCacheKey($previewId));
 
-        abort_unless(is_array($preview) && hash_equals((string) ($preview['id'] ?? ''), (string) $request->input('preview_id')), 404);
+        abort_unless(is_array($preview) && hash_equals((string) ($preview['id'] ?? ''), $previewId), 404);
         abort_unless((string) ($preview['user_id'] ?? '') === (string) Auth::id(), 403, 'This preview belongs to another account.');
         $targetDepartment = $this->authorizedTargetDepartment((string) ($preview['program_id'] ?? ''));
         abort_unless((string) ($preview['college_id'] ?? '') === (string) $targetDepartment->dept_college_id, 403, 'This preview belongs to another college.');
@@ -260,28 +285,31 @@ class CourseImportController extends Controller
         } catch (Throwable $exception) {
             report($exception);
 
-            return $this->returnToCourses($targetDepartment)
+            return $this->returnToCourses($targetDepartment, $previewId)
                 ->with('error', 'Nothing was imported because the database could not save the whole import. Please review the file and try again.');
         }
 
-        session()->forget('course_import_preview');
+        Cache::store('database')->forget($this->previewCacheKey($previewId));
 
         return $this->returnToCourses($targetDepartment)
             ->with('success', "Course import finished: {$counts['added']} added, {$counts['linked']} linked, {$counts['skipped']} skipped.");
     }
 
-    public function cancel(): RedirectResponse
+    public function cancel(Request $request): RedirectResponse
     {
-        $preview = session('course_import_preview');
+        $previewId = $request->input('preview_id');
+        $preview = is_string($previewId) && \Illuminate\Support\Str::isUuid($previewId)
+            ? Cache::store('database')->get($this->previewCacheKey($previewId))
+            : null;
         if (!is_array($preview) || empty($preview['program_id'])) {
-            session()->forget('course_import_preview');
             return strtolower((string) (Auth::user()?->usr_role ?? '')) === 'department_chair'
                 ? redirect()->route('chair.subjects')
                 : redirect()->route('dean.courses');
         }
 
+        abort_unless((string) ($preview['user_id'] ?? '') === (string) Auth::id(), 403, 'This preview belongs to another account.');
         $targetDepartment = $this->authorizedTargetDepartment((string) $preview['program_id']);
-        session()->forget('course_import_preview');
+        Cache::store('database')->forget($this->previewCacheKey($previewId));
 
         return $this->returnToCourses($targetDepartment);
     }

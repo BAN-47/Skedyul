@@ -14,13 +14,14 @@ use App\Services\CourseDeletionService;
 use App\Models\Section;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ChairSubjectController extends Controller
 {
 
-    public function index()
+    public function index(Request $request)
     {
         $deptChair = Dept_Chair::where('dc_usr_id', Auth::id())->first();
         abort_unless($deptChair, 403, 'Your chair account is not assigned to a department.');
@@ -144,15 +145,18 @@ class ChairSubjectController extends Controller
             4 => '4th Year',
         ];
 
-        $courseImportPreview = session('course_import_preview');
+        $previewId = (string) $request->query('course_import_preview', '');
+        $courseImportPreview = $previewId !== ''
+            ? Cache::store('database')->get('course_import_preview:' . $previewId)
+            : null;
         if (
             !is_array($courseImportPreview)
+            || (string) ($courseImportPreview['id'] ?? '') !== $previewId
             || (string) ($courseImportPreview['user_id'] ?? '') !== (string) Auth::id()
             || (string) ($courseImportPreview['college_id'] ?? '') !== (string) $collegeId
             || (string) ($courseImportPreview['program_id'] ?? '') !== (string) $programId
             || now()->timestamp - (int) ($courseImportPreview['created_at'] ?? 0) > 1800
         ) {
-            session()->forget('course_import_preview');
             $courseImportPreview = null;
         }
 

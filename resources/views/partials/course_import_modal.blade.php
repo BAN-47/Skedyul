@@ -73,6 +73,7 @@
                 </div>
                 <form method="POST" action="{{ route($courseImportRouteNames['cancel']) }}">
                     @csrf
+                    <input type="hidden" name="preview_id" value="{{ $courseImportPreview['id'] }}">
                     <button type="submit" class="btn btn-secondary">Close preview</button>
                 </form>
             </header>
