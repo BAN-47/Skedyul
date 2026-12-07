@@ -78,7 +78,7 @@ function populateSubjectOptions(select, category, sectionId, departmentId) {
     const year = selectedSection?.dataset.yearLevel || '';
     const department = selectedSection?.dataset.deptId || document.getElementById(departmentId)?.value || '';
     const semester = String(getSelectedCourseSemester() || '');
-    const subjects = (window.ALL_SUBJECTS_LIST || []).filter(subject => {
+    const filteredSubjects = (window.ALL_SUBJECTS_LIST || []).filter(subject => {
         // A selected category browses matching courses globally.
         if (category) return String(subject.cat) === String(category);
         const departmentMatch = !department || String(subject.dept) === String(department);
@@ -86,6 +86,9 @@ function populateSubjectOptions(select, category, sectionId, departmentId) {
         const semMatch = subject.code === 'REC' || !semester || String(subject.sem) === semester;
         return departmentMatch && yearMatch && semMatch;
     });
+    // A shared course can have both its owner row and a reference-link row.
+    // Only show one selectable course ID in the dropdown.
+    const subjects = [...new Map(filteredSubjects.map(subject => [String(subject.id), subject])).values()];
 
     select.innerHTML = '<option value="">-- Select Subject --</option>';
     subjects.forEach(subject => {

@@ -360,6 +360,9 @@
                         onclick="closeFacultyModal('faculty-add-modal')">Close</button>
                 </div>
                 <div class="mt-5 grid gap-3 sm:grid-cols-2">
+                    <label class="text-sm font-medium text-slate-700">Employee ID<span class="text-red-500" aria-hidden="true">*</span>
+                        <input name="employee_id" maxlength="255" class="field-input mt-1 w-full required">
+                    </label>
                     <label class="text-sm font-medium text-slate-700">First Name<span class="text-red-500" aria-hidden="true">*</span>
                         <input name="first_name" required maxlength="150" class="field-input mt-1 w-full">
                     </label>
@@ -389,13 +392,10 @@
                         <input name="password_confirmation" type="password" required minlength="8"
                             autocomplete="new-password" class="field-input mt-1 w-full">
                     </label>
-                    <label class="text-sm font-medium text-slate-700">Employee ID<span class="text-red-500" aria-hidden="true">*</span>
-                        <input name="employee_id" maxlength="255" class="field-input mt-1 w-full required">
-                    </label>
                     <label class="text-sm font-medium text-slate-700">Rank / Title<span class="text-red-500" aria-hidden="true">*</span>
                         <select name="rank" class="field-input mt-1 w-full required">
                             <option value="">Select rank</option>
-                            @foreach (['Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
+                            @foreach (['Instructor', 'Instructor I', 'Instructor II', 'Instructor III', 'Assistant Professor I', 'Assistant Professor II', 'Assistant Professor III', 'Assistant Professor IV', 'Associate Professor I', 'Associate Professor II', 'Associate Professor III', 'Associate Professor IV', 'Associate Professor V', 'Professor I', 'Professor II', 'Professor III', 'Professor IV', 'Professor V', 'Professor VI', 'University Professor'] as $rank)
                             <option value="{{ $rank }}">{{ $rank }}</option>
                             @endforeach
                         </select>

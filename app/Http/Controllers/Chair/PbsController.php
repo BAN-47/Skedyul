@@ -11,6 +11,7 @@ use App\Models\Schedule_Submission;
 use App\Models\Section;
 use App\Models\Semester;
 use App\Models\Course;
+use App\Models\CourseReference;
 use App\Models\Departments;
 use App\Services\ScheduleAssignmentService;
 use Illuminate\Http\Request;
@@ -281,6 +282,26 @@ class PbsController extends Controller
 
         $subjects = $subjectsQuery->get();
 
+        // Keep the original course record for global category browsing, then add
+        // one picker entry for each shared-course link in this chair's college.
+        // The link supplies the target department/year/semester used by sections.
+        $allSubjects = Course::with('program')->where('course_is_active', true)
+            ->orderBy('course_code')->get();
+        $referenceLinks = CourseReference::with('course.program')
+            ->whereIn('dept_id', $allDepartments->pluck('dept_id'))
+            ->get();
+        foreach ($referenceLinks as $link) {
+            if (!$link->course || !$link->course->course_is_active) {
+                continue;
+            }
+            $referenceSubject = clone $link->course;
+            $referenceSubject->course_dept_id = $link->dept_id;
+            $referenceSubject->course_year_level = $link->year_level;
+            $referenceSubject->course_semester = $link->semester;
+            $referenceSubject->picker_is_reference = true;
+            $allSubjects->push($referenceSubject);
+        }
+
         // Get ALL unique categories in DB (global, no semester filter)
         $categories = Course::query()
             ->whereNotNull('course_category')
@@ -305,8 +326,7 @@ class PbsController extends Controller
         return response()->view('chair.PBS', [
             'schedules'        => $schedules,
             'subjects'         => $subjects,
-            'allSubjects'      => Course::with('program')->where('course_is_active', true)
-                ->orderBy('course_code')->get(),
+            'allSubjects'      => $allSubjects,
             'faculty'          => $faculty,
             'sections'         => $sections,
             'programs'         => $allDepartments,

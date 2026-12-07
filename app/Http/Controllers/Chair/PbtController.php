@@ -8,6 +8,7 @@ use App\Models\Faculty;
 use App\Models\Schedule;
 use App\Models\Study_Load;
 use App\Models\Course;
+use App\Models\CourseReference;
 use App\Models\Departments;
 use App\Models\College;
 use App\Models\Section;
@@ -249,6 +250,30 @@ class PbtController extends Controller
             });
         }
 
+        $allSubjects = Course::with('program')->where('course_is_active', true)
+            ->where(function ($query) {
+                $query->where('course_name', '!=', 'Research, Extension and Consultation Time')
+                    ->where(function ($regular) {
+                        $regular->where('course_code', '!=', 'REC')->orWhereNull('course_code');
+                    })
+                    ->orWhere('course_name', 'Research, Extension and Consultation Time');
+            })
+            ->orderBy('course_code')->get();
+        $referenceLinks = CourseReference::with('course.program')
+            ->whereIn('dept_id', $allDepartments->pluck('dept_id'))
+            ->get();
+        foreach ($referenceLinks as $link) {
+            if (!$link->course || !$link->course->course_is_active) {
+                continue;
+            }
+            $referenceSubject = clone $link->course;
+            $referenceSubject->course_dept_id = $link->dept_id;
+            $referenceSubject->course_year_level = $link->year_level;
+            $referenceSubject->course_semester = $link->semester;
+            $referenceSubject->picker_is_reference = true;
+            $allSubjects->push($referenceSubject);
+        }
+
         return response()->view('chair.PBT', [
             'schedules'        => $schedules,
             'subjects'         => Course::with('program')->where('course_is_active', true)
@@ -266,17 +291,7 @@ class PbtController extends Controller
                 })
                 ->orderBy('course_code')
                 ->get(),
-            'allSubjects'      => Course::with('program')->where('course_is_active', true)
-                ->where(function ($query) {
-                    $query->where('course_name', '!=', 'Research, Extension and Consultation Time')
-                        ->where(function ($regular) {
-                            $regular->where('course_code', '!=', 'REC')
-                                ->orWhereNull('course_code');
-                        })
-                        ->orWhere('course_name', 'Research, Extension and Consultation Time');
-                })
-                ->orderBy('course_code')
-                ->get(),
+            'allSubjects'      => $allSubjects,
             'facultyFullTime'  => $facultyFullTime,
             'facultyPartTime'  => $facultyPartTime,
             'facultyChairs'    => $facultyChairs,
