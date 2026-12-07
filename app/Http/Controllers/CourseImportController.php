@@ -16,15 +16,19 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Throwable;
 
 class CourseImportController extends Controller
 {
     private const REQUIRED_HEADERS = [
-        'course_code', 'course_name', 'course_units', 'lecture_units', 'lab_units', 'year_level', 'semester',
+        'course_code', 'course_name', 'course_units', 'lecture_hours', 'lab_hours', 'total_hours', 'year_level', 'semester',
     ];
 
     private const OPTIONAL_HEADERS = ['owner_college_code', 'owner_department_code'];
+    private const LEGACY_HOUR_HEADERS = ['lecture_units', 'lab_units'];
 
     private const MAX_ROWS = 1000;
 
@@ -77,12 +81,39 @@ class CourseImportController extends Controller
 
     public function template(string $format)
     {
-        abort_unless(in_array(strtolower($format), ['csv', 'xlsx'], true), 404);
+        $format = strtolower($format);
+        abort_unless(in_array($format, ['csv', 'xlsx'], true), 404);
 
-        $path = resource_path('templates/course_import/Course_Import_Template.' . strtolower($format));
-        abort_unless(is_file($path), 404, 'The course import template is not available.');
+        if ($format === 'csv') {
+            $path = resource_path('templates/course_import/Course_Import_Template.csv');
+            abort_unless(is_file($path), 404, 'The course import template is not available.');
 
-        return response()->download($path);
+            return response()->download($path);
+        }
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Courses');
+        $headers = [
+            'course_code', 'course_name', 'course_units', 'lecture_hours', 'lab_hours', 'total_hours',
+            'owner_college_code', 'owner_department_code', 'year_level', 'semester',
+        ];
+        $sheet->fromArray($headers, null, 'A1');
+        $sheet->getStyle('A1:J1')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle('A1:J1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('1D4ED8');
+        $sheet->getStyle('A1:J1')->getAlignment()->setWrapText(true);
+        foreach (['A' => 20, 'B' => 48, 'C' => 14, 'D' => 16, 'E' => 16, 'F' => 16, 'G' => 22, 'H' => 24, 'I' => 14, 'J' => 14] as $column => $width) {
+            $sheet->getColumnDimension($column)->setWidth($width);
+        }
+        $sheet->freezePane('A2');
+        $sheet->setAutoFilter('A1:J1');
+
+        return response()->streamDownload(function () use ($spreadsheet): void {
+            (new Xlsx($spreadsheet))->save('php://output');
+            $spreadsheet->disconnectWorksheets();
+        }, 'Course_Import_Template.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     public function preview(Request $request): RedirectResponse
@@ -245,8 +276,8 @@ class CourseImportController extends Controller
                             'course_code' => $data['course_code'],
                             'course_name' => $data['course_name'],
                             'course_units' => $data['course_units'],
-                            'course_lecture_hours' => $data['lecture_units'],
-                            'course_lab_hours' => $data['lab_units'] * 3,
+                            'course_lecture_hours' => $data['lecture_hours'],
+                            'course_lab_hours' => $data['lab_hours'],
                             'course_year_level' => $data['year_level'],
                             'course_semester' => $data['semester'],
                             'course_is_active' => true,
@@ -366,17 +397,13 @@ class CourseImportController extends Controller
             if ($sheet->getHighestDataRow() > self::MAX_ROWS + 1) {
                 throw new \InvalidArgumentException('The file exceeds the 1,000-course limit. Split it into smaller files.');
             }
-            if ($sheet->getHighestDataColumn() !== 'I') {
-                // Fewer columns are allowed when the optional owner-code columns are omitted.
-                $highest = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
-                if ($highest > 9) {
-                    throw new \InvalidArgumentException('The Courses sheet has extra columns. Use the supplied template headers.');
-                }
+            $highestColumnIndex = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
+            if ($highestColumnIndex > 12) {
+                throw new \InvalidArgumentException('The Courses sheet has extra columns. Use the supplied template headers.');
             }
 
             $headers = $this->normalizeHeaders($sheet->rangeToArray('A1:' . $sheet->getHighestDataColumn() . '1', null, false, false, false)[0] ?? []);
             $this->validateHeaders($headers);
-            $highestColumnIndex = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
             $lastDataRow = $sheet->getHighestDataRow();
             foreach ($lastDataRow >= 2 ? $sheet->getRowIterator(2, $lastDataRow) : [] as $row) {
                 $rowNumber = $row->getRowIndex();
@@ -418,12 +445,30 @@ class CourseImportController extends Controller
         if (!$headers || count($headers) !== count(array_unique($headers))) {
             throw new \InvalidArgumentException('The file is missing its headers or contains duplicate column names.');
         }
-        $missing = array_diff(self::REQUIRED_HEADERS, $headers);
-        $unknown = array_diff($headers, [...self::REQUIRED_HEADERS, ...self::OPTIONAL_HEADERS]);
-        if ($missing || $unknown) {
+        $baseHeaders = ['course_code', 'course_name', 'course_units', 'year_level', 'semester'];
+        $missing = array_diff($baseHeaders, $headers);
+        $hasNewHours = count(array_intersect(['lecture_hours', 'lab_hours', 'total_hours'], $headers)) > 0;
+        $hasLegacyHours = count(array_intersect(self::LEGACY_HOUR_HEADERS, $headers)) > 0;
+        $hourHeadersMissing = [];
+        if ($hasNewHours) {
+            $hourHeadersMissing = array_diff(['lecture_hours', 'lab_hours', 'total_hours'], $headers);
+            if ($hasLegacyHours) {
+                $hourHeadersMissing[] = 'do not mix legacy lecture_units/lab_units with hour columns';
+            }
+        } elseif ($hasLegacyHours) {
+            $hourHeadersMissing = array_diff(self::LEGACY_HOUR_HEADERS, $headers);
+        } else {
+            $hourHeadersMissing = ['lecture_hours, lab_hours, total_hours'];
+        }
+        $allowedHeaders = [...$baseHeaders, ...self::REQUIRED_HEADERS, ...self::LEGACY_HOUR_HEADERS, ...self::OPTIONAL_HEADERS];
+        $unknown = array_diff($headers, $allowedHeaders);
+        if ($missing || $hourHeadersMissing || $unknown) {
             $message = [];
             if ($missing) {
                 $message[] = 'Missing columns: ' . implode(', ', $missing) . '.';
+            }
+            if ($hourHeadersMissing) {
+                $message[] = 'Use lecture_hours, lab_hours, and total_hours, or include both legacy lecture_units and lab_units.';
             }
             if ($unknown) {
                 $message[] = 'Unknown columns: ' . implode(', ', $unknown) . '. Use the supplied template headers.';
@@ -463,8 +508,10 @@ class CourseImportController extends Controller
                     'course_code' => trim((string) ($values['course_code'] ?? '')),
                     'course_name' => trim((string) ($values['course_name'] ?? '')),
                     'course_units' => trim((string) ($values['course_units'] ?? '')),
-                    'lecture_units' => trim((string) ($values['lecture_units'] ?? '')),
-                    'lab_units' => trim((string) ($values['lab_units'] ?? '')),
+                    'lecture_hours' => trim((string) ($values['lecture_hours'] ?? $values['lecture_units'] ?? '')),
+                    'lab_hours' => trim((string) ($values['lab_hours'] ?? $values['lab_units'] ?? '')),
+                    'total_hours' => trim((string) ($values['total_hours'] ?? '')),
+                    'legacy_hours' => array_key_exists('lecture_units', $values),
                     'owner_college_code' => strtoupper(trim((string) ($values['owner_college_code'] ?? ''))),
                     'owner_department_code' => strtoupper(trim((string) ($values['owner_department_code'] ?? ''))),
                     'year_level' => trim((string) ($values['year_level'] ?? '')),
@@ -497,6 +544,9 @@ class CourseImportController extends Controller
         $rows = [];
         foreach ($normalized as $row) {
             $data = $row['data'];
+            if ($data['legacy_hours']) {
+                $data['lab_hours'] = $data['lab_hours'] === '' ? '0' : (string) ((float) $data['lab_hours'] * 3);
+            }
             $errors = $this->validateCourseRow($data);
             $codeKey = $this->normalizeCourseCode($data['course_code']);
             $candidates = $courseMap->get($codeKey, collect());
@@ -524,7 +574,7 @@ class CourseImportController extends Controller
                             } elseif (!$this->isActiveCourse($course)) {
                                 $errors[] = 'The matching course is inactive in its owner department and cannot be linked.';
                             } elseif (!$this->courseDetailsMatch($course, $data)) {
-                                $errors[] = 'The code exists in the owner department, but its title, units, lecture units, or lab units do not match. Check the spreadsheet against the owner course.';
+                                $errors[] = 'The code exists in the owner department, but its title, units, lecture hours, or lab hours do not match. Check the spreadsheet against the owner course.';
                             } elseif (isset($referenceKeys[$this->referenceKey($course->course_id, $data['year_level'], $data['semester'])])) {
                                 $status = 'duplicate';
                                 $message = 'This course is already linked to the selected department for this year and semester.';
@@ -621,7 +671,7 @@ class CourseImportController extends Controller
 
         // A blank lecture or lab value means the course has zero hours for that type.
         // Keep zero valid because many curriculum rows are lecture-only or lab-only.
-        foreach (['lecture_units', 'lab_units'] as $field) {
+        foreach (['lecture_hours', 'lab_hours'] as $field) {
             if ($data[$field] === '') {
                 $data[$field] = '0';
             }
@@ -629,7 +679,7 @@ class CourseImportController extends Controller
         if (strlen($data['course_code']) > 20) $errors[] = 'course_code must be 20 characters or fewer.';
         if ($data['course_name'] !== '' && mb_strlen($data['course_name']) > 150) $errors[] = 'course_name must be 150 characters or fewer.';
 
-        foreach (['course_units', 'lecture_units', 'lab_units'] as $field) {
+        foreach (['course_units', 'lecture_hours', 'lab_hours'] as $field) {
             if ($data[$field] !== '' && !is_numeric($data[$field])) {
                 $errors[] = str_replace('_', ' ', $field) . ' must be a number.';
             } elseif ($data[$field] !== '' && (float) $data[$field] < 0) {
@@ -637,16 +687,21 @@ class CourseImportController extends Controller
             }
         }
         if (is_numeric($data['course_units']) && (float) $data['course_units'] > 999.99) $errors[] = 'course_units cannot be more than 999.99.';
-        if (is_numeric($data['lecture_units']) && (float) $data['lecture_units'] > 12) $errors[] = 'lecture_units cannot be more than 12.';
-        if (is_numeric($data['lab_units']) && (float) $data['lab_units'] > 4) $errors[] = 'lab_units cannot be more than 4.';
+        if (is_numeric($data['lecture_hours']) && (float) $data['lecture_hours'] > 12) $errors[] = 'lecture_hours cannot be more than 12.';
+        if (is_numeric($data['lab_hours']) && (float) $data['lab_hours'] > 12) $errors[] = 'lab_hours cannot be more than 12.';
         if ($data['year_level'] !== '' && !in_array($data['year_level'], ['1', '2', '3', '4'], true)) $errors[] = 'year_level must be 1, 2, 3, or 4.';
         if ($data['semester'] !== '' && !in_array($data['semester'], ['1', '2'], true)) $errors[] = 'semester must be 1 or 2.';
         if (($data['owner_college_code'] === '') !== ($data['owner_department_code'] === '')) $errors[] = 'Fill both owner codes or leave both blank.';
 
         if (!$errors) {
             $data['course_units'] = (float) $data['course_units'];
-            $data['lecture_units'] = (float) $data['lecture_units'];
-            $data['lab_units'] = (float) $data['lab_units'];
+            $data['lecture_hours'] = (float) $data['lecture_hours'];
+            $data['lab_hours'] = (float) $data['lab_hours'];
+            $expectedTotalHours = $data['lecture_hours'] + $data['lab_hours'];
+            if ($data['total_hours'] !== '' && (!is_numeric($data['total_hours']) || abs((float) $data['total_hours'] - $expectedTotalHours) >= 0.001)) {
+                $errors[] = 'total_hours must equal lecture_hours plus lab_hours.';
+            }
+            $data['total_hours'] = $expectedTotalHours;
             $data['year_level'] = (int) $data['year_level'];
             $data['semester'] = (int) $data['semester'];
         }
@@ -661,8 +716,8 @@ class CourseImportController extends Controller
 
         return $sameName
             && $this->sameNumber($course->course_units, $data['course_units'])
-            && $this->sameNumber($course->course_lecture_hours, $data['lecture_units'])
-            && $this->sameNumber($course->course_lab_hours, $data['lab_units'] * 3);
+            && $this->sameNumber($course->course_lecture_hours, $data['lecture_hours'])
+            && $this->sameNumber($course->course_lab_hours, $data['lab_hours']);
     }
 
     private function sameNumber(mixed $left, mixed $right): bool

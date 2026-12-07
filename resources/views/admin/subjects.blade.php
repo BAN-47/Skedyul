@@ -118,9 +118,9 @@
                                     <th>Course Code</th>
                                     <th>Descriptive Title</th>
                                     <th>Units</th>
-                                    <th>Lec Units</th>
-                                    <th>Lab Units</th>
-                                    <th>Total (Lec + Lab)</th>
+                                    <th>Lecture Hours</th>
+                                    <th>Lab Hours</th>
+                                    <th>Total Hours</th>
                                     <th>Program</th>
                                     <th>Action</th>
                                 </tr>
@@ -231,19 +231,19 @@
                             min="0" step="0.5" value="{{ old('subj_units', 0) }}" required>
                     </div>
                     <div>
-                        <label class="field-label">Lecture Units (1 = 1 hr)</label>
-                        <input class="field-input" id="add-subj-lec" name="subj_lecture_units" type="number"
-                            min="0" max="12" step="0.5" value="{{ old('subj_lecture_units', 0) }}"
+                        <label class="field-label">Lecture Hours</label>
+                        <input class="field-input" id="add-subj-lec" name="subj_lecture_hours" type="number"
+                            min="0" max="12" step="0.5" value="{{ old('subj_lecture_hours', 0) }}"
                             oninput="updateSubjectTotalHours('add')" required>
                     </div>
                     <div>
-                        <label class="field-label">Lab Units (1 = 3 hrs)</label>
-                        <input class="field-input" id="add-subj-lab" name="subj_lab_units" type="number"
-                            min="0" max="4" step="0.01" value="{{ old('subj_lab_units', 0) }}"
+                        <label class="field-label">Lab Hours</label>
+                        <input class="field-input" id="add-subj-lab" name="subj_lab_hours" type="number"
+                            min="0" max="12" step="0.5" value="{{ old('subj_lab_hours', 0) }}"
                             oninput="updateSubjectTotalHours('add')" required>
                     </div>
                     <div>
-                        <label class="field-label">Total (Lec + Lab)</label>
+                        <label class="field-label">Total Hours</label>
                         <input class="field-input bg-slate-50" id="add-subj-total" type="number" value="0"
                             readonly>
                     </div>
@@ -336,19 +336,19 @@
                             min="0" step="0.5" required>
                     </div>
                     <div>
-                        <label class="field-label">Lecture Units (1 = 1 hr)</label>
-                        <input class="field-input" id="edit-subj-lec" name="subj_lecture_units" type="number"
+                        <label class="field-label">Lecture Hours</label>
+                        <input class="field-input" id="edit-subj-lec" name="subj_lecture_hours" type="number"
                             min="0" max="12" step="0.5" oninput="updateSubjectTotalHours('edit')"
                             required>
                     </div>
                     <div>
-                        <label class="field-label">Lab Units (1 = 3 hrs)</label>
-                        <input class="field-input" id="edit-subj-lab" name="subj_lab_units" type="number"
-                            min="0" max="4" step="0.01" oninput="updateSubjectTotalHours('edit')"
+                        <label class="field-label">Lab Hours</label>
+                        <input class="field-input" id="edit-subj-lab" name="subj_lab_hours" type="number"
+                            min="0" max="12" step="0.5" oninput="updateSubjectTotalHours('edit')"
                             required>
                     </div>
                     <div>
-                        <label class="field-label">Total (Lec + Lab)</label>
+                        <label class="field-label">Total Hours</label>
                         <input class="field-input bg-slate-50" id="edit-subj-total" type="number" value="0"
                             readonly>
                     </div>
@@ -425,8 +425,11 @@
 
         function validateAddSubjectCode() {
             const code = String(addSubjectCode?.value || '').trim().toLocaleUpperCase();
-            const isDuplicate = code !== '' && EXISTING_SUBJECT_CODES.includes(code);
-            const message = isDuplicate ? 'This subject code has already been taken.' : '';
+            const programId = document.getElementById('add-subj-prog')?.value || '';
+            const isDuplicate = code !== '' && programId !== '' && EXISTING_SUBJECT_CODES.some(subject =>
+                subject.program_id === programId && subject.code === code
+            );
+            const message = isDuplicate ? 'This course code is already used in this department.' : '';
 
             if (addSubjectCodeError) {
                 addSubjectCodeError.textContent = message;
@@ -439,6 +442,7 @@
         }
 
         addSubjectCode?.addEventListener('input', validateAddSubjectCode);
+        document.getElementById('add-subj-prog')?.addEventListener('change', validateAddSubjectCode);
 
         function blockDuplicateSubjectSubmission(event) {
             if (validateAddSubjectCode()) return;
@@ -563,7 +567,7 @@
             data-code="${escapeAttr(s.code)}"
             data-name="${escapeAttr(s.name)}"
             data-lec="${s.lec}"
-            data-lab-units="${s.lab}"
+            data-lab-hours="${s.lab}"
             data-units="${s.units}"
             data-total="${s.total}"
             data-dept="${s.dept_id || ''}"
@@ -592,7 +596,7 @@
             document.getElementById('edit-subj-code').value = btn.dataset.code || '';
             document.getElementById('edit-subj-name').value = btn.dataset.name || '';
             document.getElementById('edit-subj-lec').value = btn.dataset.lec || 0;
-            document.getElementById('edit-subj-lab').value = btn.dataset.labUnits || 0;
+            document.getElementById('edit-subj-lab').value = btn.dataset.labHours || 0;
             document.getElementById('edit-subj-dept').value = btn.dataset.dept || '';
             document.getElementById('edit-subj-prog').value = btn.dataset.prog || '';
             document.getElementById('edit-subj-year').value = btn.dataset.year || '';
@@ -619,8 +623,8 @@
                     'subj_prog_id',
                     'subj_name',
                     'subj_units',
-                    'subj_lecture_units',
-                    'subj_lab_units',
+                    'subj_lecture_hours',
+                    'subj_lab_hours',
                     'subj_year_level',
                     'subj_semester',
                 ].forEach(name => {

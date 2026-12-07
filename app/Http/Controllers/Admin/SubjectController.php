@@ -66,10 +66,9 @@ class SubjectController extends Controller
                 'code'       => $s->subj_code,
                 'name'       => $s->subj_name,
                 'lec'        => (float) $s->subj_lecture_hours,
-                // The database stores lab teaching hours, so convert them back to lab units for the course list.
-                'lab'        => (float) $s->subj_lab_hours / 3,
+                'lab'        => (float) $s->subj_lab_hours,
                 'units'      => (float) ($s->subj_units ?? 0),
-                'total'      => (float) $s->subj_lecture_hours + ((float) $s->subj_lab_hours / 3),
+                'total'      => (float) $s->subj_lecture_hours + (float) $s->subj_lab_hours,
                 'dept_id'    => $s->subj_dept_id,
                 'prog_id'    => $s->subj_prog_id,
                 'dept_name'  => optional($s->department)->college_name
@@ -83,12 +82,13 @@ class SubjectController extends Controller
             ];
         })->values()->all();
 
-        // Include inactive/other-program courses too: course codes are unique globally.
+        // Course codes are unique within a department, not across all departments.
         $existingSubjectCodes = Course::query()
-            ->pluck('course_code')
-            ->filter()
-            ->map(fn($code) => mb_strtoupper(trim((string) $code)))
-            ->unique()
+            ->get(['course_dept_id', 'course_code'])
+            ->map(fn (Course $course) => [
+                'program_id' => (string) $course->course_dept_id,
+                'code' => mb_strtoupper(trim((string) $course->course_code)),
+            ])
             ->values()
             ->all();
 
@@ -111,11 +111,14 @@ class SubjectController extends Controller
         $validated = $request->validate([
             'subj_dept_id'       => 'required|string|not_regex:/[<>]/|exists:college,college_id',
             'subj_prog_id'       => 'required|string|not_regex:/[<>]/|exists:department,dept_id',
-            'subj_code'          => 'required|string|not_regex:/[<>]/|regex:/^[\p{L}\p{N}-]+$/u|unique:course,course_code',
+            'subj_code'          => [
+                'required', 'string', 'not_regex:/[<>]/', 'regex:/^[\p{L}\p{N}-]+$/u',
+                Rule::unique('course', 'course_code')->where('course_dept_id', $request->input('subj_prog_id')),
+            ],
             'subj_name'          => 'required|string|not_regex:/[<>]/|regex:/^[\p{L}\p{N}-]+$/u',
             'subj_units'         => 'required|numeric|min:0',
-            'subj_lecture_units' => 'required|numeric|min:0|max:12',
-            'subj_lab_units'     => 'required|numeric|min:0|max:4',
+            'subj_lecture_hours' => 'required|numeric|min:0|max:12',
+            'subj_lab_hours'     => 'required|numeric|min:0|max:12',
             'subj_year_level'    => 'nullable|integer|min:1|max:4',
             'subj_semester'      => 'nullable|integer|in:1,2',
         ], [
@@ -129,8 +132,8 @@ class SubjectController extends Controller
                 'course_code'          => $validated['subj_code'],
                 'course_name'          => $validated['subj_name'],
                 'course_units'         => $validated['subj_units'],
-                'course_lecture_hours' => $validated['subj_lecture_units'],
-                'course_lab_hours'     => $validated['subj_lab_units'] * 3,
+                'course_lecture_hours' => $validated['subj_lecture_hours'],
+                'course_lab_hours'     => $validated['subj_lab_hours'],
                 'course_year_level'    => $validated['subj_year_level'] ?? null,
                 'course_semester'      => $validated['subj_semester'] ?? null,
                 'course_is_active'     => true,
@@ -158,12 +161,14 @@ class SubjectController extends Controller
                 'string',
                 'not_regex:/[<>]/',
                 'regex:/^[\p{L}\p{N}-]+$/u',
-                Rule::unique('course', 'course_code')->ignore($subject->course_id, 'course_id'),
+                Rule::unique('course', 'course_code')
+                    ->where('course_dept_id', $request->input('subj_prog_id'))
+                    ->ignore($subject->course_id, 'course_id'),
             ],
             'subj_name'          => 'required|string|not_regex:/[<>]/|regex:/^[\p{L}\p{N}-]+$/u',
             'subj_units'         => 'required|numeric|min:0',
-            'subj_lecture_units' => 'required|numeric|min:0|max:12',
-            'subj_lab_units'     => 'required|numeric|min:0|max:4',
+            'subj_lecture_hours' => 'required|numeric|min:0|max:12',
+            'subj_lab_hours'     => 'required|numeric|min:0|max:12',
             'subj_year_level'    => 'nullable|integer|min:1|max:4',
             'subj_semester'      => 'nullable|integer|in:1,2',
         ], [
@@ -177,8 +182,8 @@ class SubjectController extends Controller
                 'course_code'          => $validated['subj_code'],
                 'course_name'          => $validated['subj_name'],
                 'course_units'         => $validated['subj_units'],
-                'course_lecture_hours' => $validated['subj_lecture_units'],
-                'course_lab_hours'     => $validated['subj_lab_units'] * 3,
+                'course_lecture_hours' => $validated['subj_lecture_hours'],
+                'course_lab_hours'     => $validated['subj_lab_hours'],
                 'course_year_level'    => $validated['subj_year_level'] ?? null,
                 'course_semester'      => $validated['subj_semester'] ?? null,
             ]);

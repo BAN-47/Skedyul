@@ -101,7 +101,7 @@
                             <th class="whitespace-nowrap px-4 py-3">Row</th>
                             <th class="whitespace-nowrap px-4 py-3">Course</th>
                             <th class="whitespace-nowrap px-4 py-3 text-center">Units</th>
-                            <th class="whitespace-nowrap px-4 py-3 text-center">Lec / Lab</th>
+                            <th class="whitespace-nowrap px-4 py-3 text-center">Lecture / lab / total hours</th>
                             <th class="whitespace-nowrap px-4 py-3">Year / semester</th>
                             <th class="min-w-[19rem] px-4 py-3">Preview result</th>
                         </tr>
@@ -118,7 +118,7 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-center">{{ $row['data']['course_units'] ?? '—' }}</td>
-                                <td class="px-4 py-3 text-center">{{ $row['data']['lecture_units'] ?? '—' }} / {{ $row['data']['lab_units'] ?? '—' }}</td>
+                                <td class="px-4 py-3 text-center">{{ $row['data']['lecture_hours'] ?? '—' }} / {{ $row['data']['lab_hours'] ?? '—' }} / {{ $row['data']['total_hours'] ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-4 py-3">{{ $row['data']['year_level'] ?? '—' }} / {{ $row['data']['semester'] ?? '—' }}</td>
                                 <td class="px-4 py-3">
                                     <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $courseImportStatusClasses[$row['status']] ?? 'bg-slate-100 text-slate-700' }}">

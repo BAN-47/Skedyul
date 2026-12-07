@@ -87,9 +87,9 @@
                                     <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Course Code</th>
                                     <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Descriptive Title</th>
                                     <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Units</th>
-                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lec Units</th>
-                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lab Units</th>
-                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Total (Lec + Lab)</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lecture Hours</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lab Hours</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Total Hours</th>
                                     <th class="border-b-2 border-slate-200 px-3 py-2 text-right text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Actions</th>
                                 </tr>
                             </thead>
@@ -118,9 +118,9 @@
                                     <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Descriptive Title</th>
                                     <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Owner Dept</th>
                                     <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Units</th>
-                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lec Units</th>
-                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lab Units</th>
-                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Total (Lec + Lab)</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lecture Hours</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lab Hours</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Total Hours</th>
                                     <th class="border-b-2 border-slate-200 px-3 py-2 text-right text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Actions</th>
                                 </tr>
                             </thead>
@@ -144,9 +144,9 @@
                                 <tr>
                                     <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Scope</th>
                                     <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Units</th>
-                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lec Units</th>
-                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lab Units</th>
-                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Total (Lec + Lab)</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lecture Hours</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Lab Hours</th>
+                                    <th class="border-b-2 border-slate-200 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.6px] text-slate-400">Total Hours</th>
                                 </tr>
                             </thead>
                             <tbody id="combined-total-table">
@@ -177,9 +177,9 @@
                 <label class="text-sm font-medium">Year level<select name="subj_year_level" class="field-input mt-1"><option value="">Select year</option>@foreach($yearLevels as $value => $label)<option value="{{ $value }}" @selected(old('subj_year_level') == $value)>{{ $label }}</option>@endforeach</select></label>
                 <label class="text-sm font-medium">Semester<select name="subj_semester" class="field-input mt-1"><option value="">Select semester</option><option value="1" @selected(old('subj_semester') == 1)>1st Semester</option><option value="2" @selected(old('subj_semester') == 2)>2nd Semester</option></select></label>
                 <label class="text-sm font-medium">Course units<input name="subj_units" value="{{ old('subj_units', 0) }}" type="number" min="0" step="0.5" required class="field-input mt-1"></label>
-                <label class="text-sm font-medium">Lecture units<input id="chair-course-lec" name="subj_lecture_units" value="{{ old('subj_lecture_units', 0) }}" type="number" min="0" max="12" step="0.5" required oninput="updateChairCourseTotals()" class="field-input mt-1"><span class="mt-1 block text-xs text-slate-400">1 lecture unit = 1 teaching hour</span></label>
-                <label class="text-sm font-medium">Lab units<input id="chair-course-lab" name="subj_lab_units" value="{{ old('subj_lab_units', 0) }}" type="number" min="0" max="4" step="0.5" required oninput="updateChairCourseTotals()" class="field-input mt-1"><span class="mt-1 block text-xs text-slate-400">Workload counts 1 lab unit as 3 teaching hours</span></label>
-                <label class="text-sm font-medium">Total (lecture + lab units)<input id="chair-course-total" type="number" value="0" readonly class="field-input mt-1 bg-slate-50"></label>
+                <label class="text-sm font-medium">Lecture hours<input id="chair-course-lec" name="subj_lecture_hours" value="{{ old('subj_lecture_hours', 0) }}" type="number" min="0" max="12" step="0.5" required oninput="updateChairCourseTotals()" class="field-input mt-1"></label>
+                <label class="text-sm font-medium">Lab hours<input id="chair-course-lab" name="subj_lab_hours" value="{{ old('subj_lab_hours', 0) }}" type="number" min="0" max="12" step="0.5" required oninput="updateChairCourseTotals()" class="field-input mt-1"></label>
+                <label class="text-sm font-medium">Total hours<input id="chair-course-total" type="number" value="0" readonly class="field-input mt-1 bg-slate-50"></label>
             </div>
             <div class="mt-5 flex justify-end gap-2"><button type="button" onclick="closeChairCourseModal()" class="btn btn-secondary">Cancel</button><button type="submit" class="btn btn-primary">Save Course</button></div>
         </form>
@@ -218,11 +218,11 @@
                 <label class="text-sm font-medium">Course units
                     <input id="chair-course-edit-units" name="course_units" type="number" min="0" step="0.5" required class="field-input mt-1">
                 </label>
-                <label class="text-sm font-medium">Lecture units
-                    <input id="chair-course-edit-lecture" name="lecture_units" type="number" min="0" max="12" step="0.5" required class="field-input mt-1">
+                <label class="text-sm font-medium">Lecture hours
+                    <input id="chair-course-edit-lecture" name="lecture_hours" type="number" min="0" max="12" step="0.5" required class="field-input mt-1">
                 </label>
-                <label class="text-sm font-medium">Lab units
-                    <input id="chair-course-edit-lab" name="lab_units" type="number" min="0" max="4" step="0.5" required class="field-input mt-1">
+                <label class="text-sm font-medium">Lab hours
+                    <input id="chair-course-edit-lab" name="lab_hours" type="number" min="0" max="12" step="0.5" required class="field-input mt-1">
                 </label>
                 <label class="text-sm font-medium">Year level
                     <select id="chair-course-edit-year" name="year_level" class="field-input mt-1">
@@ -461,8 +461,8 @@
             document.getElementById('chair-course-edit-code').value = @json(old('course_code'));
             document.getElementById('chair-course-edit-name').value = @json(old('course_name'));
             document.getElementById('chair-course-edit-units').value = @json(old('course_units'));
-            document.getElementById('chair-course-edit-lecture').value = @json(old('lecture_units'));
-            document.getElementById('chair-course-edit-lab').value = @json(old('lab_units'));
+            document.getElementById('chair-course-edit-lecture').value = @json(old('lecture_hours'));
+            document.getElementById('chair-course-edit-lab').value = @json(old('lab_hours'));
             document.getElementById('chair-course-edit-year').value = @json(old('year_level'));
             document.getElementById('chair-course-edit-semester').value = @json(old('semester'));
             document.getElementById('chair-course-edit-modal').classList.remove('hidden');
