@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Dean\DeanDashboardController;
 use App\Http\Controllers\Dean\DeanDepartmentController;
 use App\Http\Controllers\Dean\DeanCourseController;
+use App\Http\Controllers\CourseImportController;
 use App\Http\Controllers\Dean\PendingApprovalsController;
 use App\Http\Controllers\Dean\FacultyDeploymentController;
 use App\Http\Controllers\Dean\FacultyWorkloadController;
@@ -68,6 +69,15 @@ Route::middleware(['auth', 'role:dean', 'audit.activity'])
             ->name('courses.update');
         Route::delete('/courses/{course}', [DeanCourseController::class, 'destroy'])
             ->name('courses.destroy');
+        Route::get('/courses/import/template/{format}', [CourseImportController::class, 'template'])
+            ->where('format', 'csv|xlsx')
+            ->name('courses.import.template');
+        Route::post('/courses/import/preview', [CourseImportController::class, 'preview'])
+            ->name('courses.import.preview');
+        Route::post('/courses/import/commit', [CourseImportController::class, 'commit'])
+            ->name('courses.import.commit');
+        Route::post('/courses/import/cancel', [CourseImportController::class, 'cancel'])
+            ->name('courses.import.cancel');
 
         Route::post('/course-references', [DeanCourseController::class, 'storeReference'])
             ->name('course_references.store');

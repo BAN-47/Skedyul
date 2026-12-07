@@ -39,6 +39,7 @@
 
                 <div class="mb-4 flex gap-2 justify-end">
                     <button type="button" onclick="openFetchCourseModal()" class="btn btn-secondary">Get Course</button>
+                    <button type="button" onclick="openCourseImportModal()" class="btn btn-secondary">Import courses</button>
                     <button type="button" onclick="openChairCourseModal()" class="btn btn-primary">+ Add Course</button>
                 </div>
 
@@ -288,7 +289,35 @@
         </form>
     </div>
 
+    @include('partials.course_import_modal', [
+        'selectedProgramId' => $programId,
+        'courseImportRouteNames' => [
+            'preview' => 'chair.subjects.import.preview',
+            'template' => 'chair.subjects.import.template',
+            'cancel' => 'chair.subjects.import.cancel',
+            'commit' => 'chair.subjects.import.commit',
+        ],
+    ])
+
     <script>
+        function openCourseImportModal() {
+            document.getElementById('course-import-program-id').value = @json($programId);
+            const modal = document.getElementById('dean-course-import-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeCourseImportModal() {
+            const modal = document.getElementById('dean-course-import-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        @if ($errors->has('course_file') || $errors->has('program_id'))
+            openCourseImportModal();
+        @endif
+
         function openFetchCourseModal() {
             document.getElementById('fetch-course-modal').classList.remove('hidden');
             document.getElementById('fetch-course-modal').classList.add('flex');

@@ -36,12 +36,10 @@ class ChairSubjectController extends Controller
         $programName = $program->dept_name ?? $program->prog_name ?? 'Department';
         $programDeptIds = $this->programDepartmentIds($deptChair);
 
-        $activeSemOrdinal = (int) session('active_sem_ordinal', 1);
-
-        // Merge referenced courses
-        $referenced = CourseReference::with('course')
+        // Load every shared course link so the year and semester filters below can
+        // show links from either semester, even when it is not the active semester.
+        $referenced = CourseReference::query()
             ->where('dept_id', $programId)
-            ->where('semester', $activeSemOrdinal)
             ->get();
 
         $subjects = Course::with(['department', 'program'])
@@ -64,10 +62,7 @@ class ChairSubjectController extends Controller
             ->get()
             ->groupBy('sl_course_id');
 
-        // Create a map for quick reference lookups
-        $referenceMap = $referenced->keyBy('course_id');
-
-        $subjects = $subjects->map(function ($subject) use ($assignedLoads, $referenceMap) {
+        $subjects = $subjects->map(function ($subject) use ($assignedLoads) {
             $loads = $assignedLoads->get($subject->course_id, collect());
             $load = $loads->first();
 
@@ -76,12 +71,6 @@ class ChairSubjectController extends Controller
                 : null;
             $subject->hasActiveAssignments = $loads->isNotEmpty();
             
-            // Add reference info
-            $subject->isReferenced = $referenceMap->has($subject->course_id);
-            if ($subject->isReferenced) {
-                $subject->reference = $referenceMap->get($subject->course_id);
-            }
-
             return $subject;
         });
 
@@ -155,36 +144,52 @@ class ChairSubjectController extends Controller
             4 => '4th Year',
         ];
 
+        $courseImportPreview = session('course_import_preview');
+        if (
+            !is_array($courseImportPreview)
+            || (string) ($courseImportPreview['user_id'] ?? '') !== (string) Auth::id()
+            || (string) ($courseImportPreview['college_id'] ?? '') !== (string) $collegeId
+            || (string) ($courseImportPreview['program_id'] ?? '') !== (string) $programId
+            || now()->timestamp - (int) ($courseImportPreview['created_at'] ?? 0) > 1800
+        ) {
+            session()->forget('course_import_preview');
+            $courseImportPreview = null;
+        }
+
         // Plain array for JS — avoid multi-line @json + arrow fn in Blade (parse error)
         // Read year/semester from raw attributes so legacy getAttribute aliases can't hide them.
-        $subjectsForJs = $subjects->map(function ($s) {
-            $isReferenced = $s->isReferenced ?? false;
-            $attrs = $s->getAttributes();
-            $courseYear  = $attrs['course_year_level'] ?? null;
-            $courseSem   = $attrs['course_semester'] ?? null;
+        $referencesByCourse = $referenced->groupBy('course_id');
+        $subjectsForJs = $subjects->flatMap(function ($s) use ($referencesByCourse) {
+            $courseReferences = $referencesByCourse->get($s->course_id, collect());
+            $entries = $courseReferences->isNotEmpty() ? $courseReferences : collect([null]);
 
-            // For references, use reference's year_level and semester; for owned, use course's
-            $year = $isReferenced ? $s->reference->year_level : $courseYear;
-            $sem  = $isReferenced ? $s->reference->semester : $courseSem;
+            // A shared course can be linked to several year/semester pairs.
+            // Keep one display row for each link so the filters can find each one.
+            return $entries->map(function ($reference) use ($s) {
+                $isReferenced = $reference !== null;
+                $attrs = $s->getAttributes();
+                $year = $isReferenced ? $reference->year_level : ($attrs['course_year_level'] ?? null);
+                $sem = $isReferenced ? $reference->semester : ($attrs['course_semester'] ?? null);
 
-            return [
-                'id'         => $s->course_id, // Use actual primary key
-                'code'       => $s->course_code,
-                'name'       => $s->course_name,
-                'lec'        => (float) $s->course_lecture_hours,
-                'lab'        => (float) $s->course_lab_hours / 3,
-                'total'      => (float) $s->course_lecture_hours + ((float) $s->course_lab_hours / 3),
-                'units'      => (float) ($s->course_units ?? ((float) $s->course_lecture_hours + (float) $s->course_lab_hours)),
-                'faculty'    => $s->assignedFaculty,
-                'dept_id'    => $s->course_dept_id,
-                'program_id' => $s->course_dept_id,
-                'has_assignments' => $s->hasActiveAssignments,
-                'is_referenced'   => $isReferenced,
-                'reference_id'    => $isReferenced ? $s->reference->id : null,
-                'owner_dept'      => $isReferenced ? ($s->program->dept_name ?? 'Other Dept') : null,
-                'year_level'      => $year !== null && $year !== '' ? (int) $year : null,
-                'semester'        => $sem !== null && $sem !== '' ? (int) $sem : null,
-            ];
+                return [
+                    'id' => $s->course_id,
+                    'code' => $s->course_code,
+                    'name' => $s->course_name,
+                    'lec' => (float) $s->course_lecture_hours,
+                    'lab' => (float) $s->course_lab_hours / 3,
+                    'total' => (float) $s->course_lecture_hours + ((float) $s->course_lab_hours / 3),
+                    'units' => (float) ($s->course_units ?? ((float) $s->course_lecture_hours + (float) $s->course_lab_hours)),
+                    'faculty' => $s->assignedFaculty,
+                    'dept_id' => $s->course_dept_id,
+                    'program_id' => $s->course_dept_id,
+                    'has_assignments' => $s->hasActiveAssignments,
+                    'is_referenced' => $isReferenced,
+                    'reference_id' => $isReferenced ? $reference->id : null,
+                    'owner_dept' => $isReferenced ? ($s->program->dept_name ?? 'Other Dept') : null,
+                    'year_level' => $year !== null && $year !== '' ? (int) $year : null,
+                    'semester' => $sem !== null && $sem !== '' ? (int) $sem : null,
+                ];
+            });
         })->values()->all();
 
         return view('chair.subjects', compact(
@@ -196,7 +201,9 @@ class ChairSubjectController extends Controller
             'faculty',
             'semesters',
             'yearLevels',
-            'programName'
+            'programName',
+            'programId',
+            'courseImportPreview'
         ));
     }
 

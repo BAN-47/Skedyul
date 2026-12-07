@@ -44,7 +44,13 @@
                         <div class="flex justify-end gap-2 mb-4">
                             <button type="button" onclick="openAddCourseModal()" class="btn btn-primary">+ Add Course</button>
                             <button type="button" onclick="openFetchCourseModal()" class="btn btn-secondary">Fetch Course</button>
+                            <button type="button" onclick="openCourseImportModal()" @disabled(!$selectedProgramId)
+                                title="{{ $selectedProgramId ? 'Upload a CSV or Excel course list' : 'Select a program before importing courses' }}"
+                                class="btn btn-secondary disabled:cursor-not-allowed disabled:opacity-50">Import courses</button>
                         </div>
+                        @unless ($selectedProgramId)
+                            <p class="-mt-3 mb-4 text-right text-xs text-slate-500">Choose a program below to enable course import.</p>
+                        @endunless
                         <form method="GET" action="{{ route('dean.courses') }}"
                             class="mb-5 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3">
                             <label class="block">
@@ -387,6 +393,8 @@
         </form>
     </div>
 
+    @include('partials.course_import_modal')
+
     <script>
         const deanCourseUpdateUrl = @json(route('dean.courses.update', ['course' => '__COURSE__']));
 
@@ -540,6 +548,26 @@
             modal.classList.add('hidden');
             modal.classList.remove('flex');
         }
+
+        function openCourseImportModal() {
+            if (!@json((bool) $selectedProgramId)) return;
+            const program = document.getElementById('course-import-program-id');
+            if (program) program.value = @json($selectedProgramId);
+            const modal = document.getElementById('dean-course-import-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeCourseImportModal() {
+            const modal = document.getElementById('dean-course-import-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        @if ($errors->has('course_file') || $errors->has('program_id'))
+            openCourseImportModal();
+        @endif
 
         @if ($errors->any() && old('_course_form') === 'edit')
             document.getElementById('dean-course-edit-form').action = deanCourseUpdateUrl.replace('__COURSE__', encodeURIComponent(@json(old('_course_id'))));

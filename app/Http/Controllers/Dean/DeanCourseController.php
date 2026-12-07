@@ -90,6 +90,17 @@ class DeanCourseController extends Controller
             });
         }
 
+        $courseImportPreview = session('course_import_preview');
+        if (
+            !is_array($courseImportPreview)
+            || (string) ($courseImportPreview['user_id'] ?? '') !== (string) Auth::id()
+            || (string) ($courseImportPreview['college_id'] ?? '') !== (string) $collegeId
+            || now()->timestamp - (int) ($courseImportPreview['created_at'] ?? 0) > 1800
+        ) {
+            session()->forget('course_import_preview');
+            $courseImportPreview = null;
+        }
+
         return view('dean.courses', compact(
             'collegeId',
             'programs',
@@ -99,7 +110,8 @@ class DeanCourseController extends Controller
             'selectedYearLevel',
             'selectedSemester',
             'courses',
-            'referencedCourses'
+            'referencedCourses',
+            'courseImportPreview'
         ));
     }
 

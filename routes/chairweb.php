@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Chair\ChairController;
 use App\Http\Controllers\Chair\ChairSubjectController;
+use App\Http\Controllers\CourseImportController;
 use App\Http\Controllers\Chair\ChairRoomController;
 use App\Http\Controllers\Chair\ChairSettingsController;
 use App\Http\Controllers\Chair\PbsController;
@@ -77,6 +78,11 @@ Route::middleware(['auth', 'role:department_chair', 'audit.activity'])->prefix('
 
     // Subjects
     Route::get('/subjects', [ChairSubjectController::class, 'index'])->name('chair.subjects');
+    Route::get('/subjects/import/template/{format}', [CourseImportController::class, 'template'])
+        ->where('format', 'csv|xlsx')->name('chair.subjects.import.template');
+    Route::post('/subjects/import/preview', [CourseImportController::class, 'preview'])->name('chair.subjects.import.preview');
+    Route::post('/subjects/import/commit', [CourseImportController::class, 'commit'])->name('chair.subjects.import.commit');
+    Route::post('/subjects/import/cancel', [CourseImportController::class, 'cancel'])->name('chair.subjects.import.cancel');
     Route::post('/subjects', [ChairSubjectController::class, 'store'])->name('chair.subject.store');
     Route::put('/subjects/{id}', [ChairSubjectController::class, 'update'])->name('chair.subject.update');
     Route::delete('/subjects/{id}', [ChairSubjectController::class, 'destroy'])->name('chair.subject.destroy');
