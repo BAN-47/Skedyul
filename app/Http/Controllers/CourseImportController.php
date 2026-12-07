@@ -473,11 +473,14 @@ class CourseImportController extends Controller
             ];
         }
 
-        $codes = array_values(array_unique(array_filter(array_map(fn ($row) => mb_strtolower($row['data']['course_code']), $normalized))));
+        // Course codes are entered inconsistently in legacy data (for example,
+        // "PATHFit 1" versus "PATHFit1"). Ignore whitespace for matching while
+        // keeping titles and unit details as additional safeguards.
+        $codes = array_values(array_unique(array_filter(array_map(fn ($row) => $this->normalizeCourseCode($row['data']['course_code']), $normalized))));
         $courseMap = Course::query()
-            ->whereIn(DB::raw('LOWER(course_code)'), $codes)
+            ->whereIn(DB::raw("LOWER(REPLACE(course_code, ' ', ''))"), $codes)
             ->get(['course_id', 'course_college_id', 'course_dept_id', 'course_code', 'course_name', 'course_units', 'course_lecture_hours', 'course_lab_hours', 'course_is_active'])
-            ->groupBy(fn (Course $course) => mb_strtolower(trim((string) $course->course_code)));
+            ->groupBy(fn (Course $course) => $this->normalizeCourseCode((string) $course->course_code));
 
         $departments = DB::table('department')
             ->join('college', 'department.dept_college_id', '=', 'college.college_id')
@@ -495,7 +498,7 @@ class CourseImportController extends Controller
         foreach ($normalized as $row) {
             $data = $row['data'];
             $errors = $this->validateCourseRow($data);
-            $codeKey = mb_strtolower($data['course_code']);
+            $codeKey = $this->normalizeCourseCode($data['course_code']);
             $candidates = $courseMap->get($codeKey, collect());
             $operation = null;
 
@@ -666,6 +669,11 @@ class CourseImportController extends Controller
     private function referenceKey(string $courseId, int|string $yearLevel, int|string $semester): string
     {
         return $courseId . '|' . $yearLevel . '|' . $semester;
+    }
+
+    private function normalizeCourseCode(string $code): string
+    {
+        return preg_replace('/\s+/', '', mb_strtolower(trim($code))) ?? mb_strtolower(trim($code));
     }
 
     private function referenceExists(string $courseId, string $departmentId, int $yearLevel, int $semester): bool
