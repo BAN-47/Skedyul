@@ -31,7 +31,7 @@
 
                 ['admin.departments', route('admin.departments'), '▦', 'Colleges & Departments'],
 
-                ['admin.schedule-archives', route('admin.schedule-archives'), '▣', 'Schedule Archives'],
+                ['admin.schedules', route('admin.schedules'), '▣', 'Schedules'],
 
                 ['subject.index', route('subject.index'), '▱', 'Courses'],
 

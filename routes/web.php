@@ -22,7 +22,7 @@ use App\Http\Controllers\Admin\DepartmentController;
 use App\Http\Controllers\Admin\AdminProfileController;
 use App\Http\Controllers\Admin\InstitutionController;
 use App\Http\Controllers\Admin\AcademicYearController;
-use App\Http\Controllers\Admin\ScheduleArchiveController;
+use App\Http\Controllers\Admin\AdminScheduleController;
 use App\Http\Controllers\Admin\SectionController;
 use App\Http\Controllers\Admin\FacultyCsvImportController;
 
@@ -219,8 +219,14 @@ Route::prefix('admin')->middleware(['auth', 'role:system_admin', 'audit.activity
     Route::get('/notifications/attachments/{filename}', [NotifController::class, 'viewIssueAttachment'])
         ->name('admin.notifications.attachment');
 
-    Route::get('/schedule-archives', [ScheduleArchiveController::class, 'index'])
-        ->name('admin.schedule-archives');
+    Route::get('/schedules', [AdminScheduleController::class, 'index'])
+        ->name('admin.schedules');
+    Route::post('/schedules', [AdminScheduleController::class, 'store'])
+        ->name('admin.schedules.store');
+    Route::put('/schedules/{id}', [AdminScheduleController::class, 'update'])
+        ->name('admin.schedules.update');
+    Route::delete('/schedules/{id}', [AdminScheduleController::class, 'destroy'])
+        ->name('admin.schedules.destroy');
 
     Route::get('/sections', [SectionController::class, 'adminIndex'])
         ->name('admin.sections');

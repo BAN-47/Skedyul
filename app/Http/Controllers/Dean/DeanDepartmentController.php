@@ -304,6 +304,13 @@ class DeanDepartmentController extends Controller
             'not_regex' => 'Angle brackets (< and >) are not allowed.',
         ]);
 
+        $position = $data['special_position'] ?? null;
+        if ($position && Designation::isLimitReached($position)) {
+            return back()->withErrors([
+                'special_position' => "The designation '{$position}' has reached its maximum faculty limit.",
+            ])->withInput();
+        }
+
         $email = strtolower(trim($data['usr_email']));
         if (User::whereRaw('LOWER(usr_email) = ?', [$email])->exists()) {
             return back()->withErrors(['usr_email' => 'That email already has an account.'])->withInput();
@@ -381,6 +388,13 @@ class DeanDepartmentController extends Controller
         ], [
             'not_regex' => 'Angle brackets (< and >) are not allowed.',
         ]);
+
+        $position = $data['fac_special_position'] ?? null;
+        if ($position && Designation::isLimitReached($position, $faculty->fac_id)) {
+            return back()->withErrors([
+                'fac_special_position' => "The designation '{$position}' has reached its maximum faculty limit.",
+            ])->withInput();
+        }
 
         $email = strtolower(trim($data['usr_email']));
         if (User::whereRaw('LOWER(usr_email) = ?', [$email])->where('usr_id', '!=', $faculty->user->usr_id)->exists()) {

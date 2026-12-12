@@ -109,6 +109,13 @@ class RegistrationController extends Controller
             ]);
         }
 
+        $position = $data['special_position'] ?? null;
+        if ($position && Designation::isLimitReached($position)) {
+            throw ValidationException::withMessages([
+                'special_position' => "The designation '{$position}' has reached its maximum faculty limit.",
+            ]);
+        }
+
         $privateDisk = (string) config('filesystems.private_uploads_disk', 'local');
         $photoPath = $request->file('faculty_id_photo')->store('faculty-id-verification', $privateDisk);
         $fullName = trim(implode(' ', array_filter([

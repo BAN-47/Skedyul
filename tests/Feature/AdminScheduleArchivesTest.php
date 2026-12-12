@@ -159,7 +159,7 @@ class AdminScheduleArchivesTest extends TestCase
         $this->schedule((string) Str::uuid(), $this->currentSemesterId, 'Wednesday');
 
         $response = $this->actingAs($this->admin())
-            ->get(route('admin.schedule-archives', [
+            ->get(route('admin.schedules', [
                 'year' => $this->pastYearId,
                 'semester' => $this->pastSemesterId,
                 'faculty' => $this->facultyId,
@@ -167,6 +167,12 @@ class AdminScheduleArchivesTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Schedule Archives')
+            ->assertSee('Academic Year')
+            ->assertSee('Search teacher by name')
+            ->assertSee('Past schedules · View only')
+            ->assertDontSee('+ Add Schedule')
+            ->assertSee('admin-summary-modal')
+            ->assertSee('openAdminSummary()')
             ->assertSee('2024-2025')
             ->assertSee('CS101')
             ->assertSee('Ada Lovelace')
@@ -192,7 +198,7 @@ class AdminScheduleArchivesTest extends TestCase
         $this->schedule((string) Str::uuid(), $this->currentSemesterId, 'Tuesday');
 
         $response = $this->actingAs($this->admin())
-            ->get(route('admin.schedule-archives', [
+            ->get(route('admin.schedules', [
                 'year' => $this->pastYearId,
                 'semester' => $this->pastSemesterId,
                 'faculty' => $this->facultyId,
@@ -215,7 +221,7 @@ class AdminScheduleArchivesTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->get(route('admin.schedule-archives'))
+            ->get(route('admin.schedules'))
             ->assertForbidden();
     }
 
@@ -225,7 +231,7 @@ class AdminScheduleArchivesTest extends TestCase
         $this->schedule($unmappedScheduleId, (string) Str::uuid(), 'Thursday');
 
         $this->actingAs($this->admin())
-            ->get(route('admin.schedule-archives'))
+            ->get(route('admin.schedules'))
             ->assertOk()
             ->assertDontSee('Thursday');
 
@@ -233,6 +239,34 @@ class AdminScheduleArchivesTest extends TestCase
             'sch_id' => $unmappedScheduleId,
             'sch_is_active' => true,
         ]);
+    }
+
+    public function test_archive_shift_filters_use_time_overlap_and_exclude_inactive_schedules(): void
+    {
+        $this->schedule((string) Str::uuid(), $this->pastSemesterId, 'Monday', '15:30', '16:30');
+        $this->schedule((string) Str::uuid(), $this->pastSemesterId, 'Tuesday', '16:00', '17:00');
+        $this->schedule((string) Str::uuid(), $this->pastSemesterId, 'Wednesday', '18:00', '19:00', false);
+        $admin = $this->admin();
+
+        $dayResponse = $this->actingAs($admin)
+            ->get(route('admin.schedules', [
+                'year' => $this->pastYearId,
+                'semester' => $this->pastSemesterId,
+                'faculty' => $this->facultyId,
+                'shift' => 'day',
+            ]));
+        $dayResponse->assertOk();
+        $this->assertSame(1, substr_count($dayResponse->getContent(), '<article class="z-20'));
+
+        $eveningResponse = $this->actingAs($admin)
+            ->get(route('admin.schedules', [
+                'year' => $this->pastYearId,
+                'semester' => $this->pastSemesterId,
+                'faculty' => $this->facultyId,
+                'shift' => 'evening',
+            ]));
+        $eveningResponse->assertOk();
+        $this->assertSame(2, substr_count($eveningResponse->getContent(), '<article class="z-20'));
     }
 
     private function admin(): User
@@ -272,7 +306,14 @@ class AdminScheduleArchivesTest extends TestCase
         return $id;
     }
 
-    private function schedule(string $id, string $semesterId, string $day): void
+    private function schedule(
+        string $id,
+        string $semesterId,
+        string $day,
+        string $startTime = '09:00',
+        string $endTime = '10:00',
+        bool $active = true
+    ): void
     {
         DB::table('schedule')->insert([
             'sch_id' => $id,
@@ -282,11 +323,11 @@ class AdminScheduleArchivesTest extends TestCase
             'sch_sec_id' => $this->sectionId,
             'sch_room_id' => $this->roomId,
             'sch_day' => $day,
-            'sch_start_time' => '09:00',
-            'sch_end_time' => '10:00',
+            'sch_start_time' => $startTime,
+            'sch_end_time' => $endTime,
             'sch_shift' => 'day',
             'sch_status' => 'active',
-            'sch_is_active' => true,
+            'sch_is_active' => $active,
         ]);
     }
 }
